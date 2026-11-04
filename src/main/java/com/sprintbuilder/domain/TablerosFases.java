@@ -52,7 +52,7 @@ public class TablerosFases {
 	@NotNull
     @Column(name = "id_fase", nullable = false, updatable = false)
     @EqualsAndHashCode.Include
-	private Fases fase;/*NOT NULL, PRIMARY KEY compuesta (pk_tableros_fases), 
+	private Fase fase;/*NOT NULL, PRIMARY KEY compuesta (pk_tableros_fases), 
 	FOREIGN KEY (fk_tf_fase) REFERENCES fases(id_fase) ON DELETE RESTRICT ON UPDATE CASCADE*/
 	
 	@PositiveOrZero
