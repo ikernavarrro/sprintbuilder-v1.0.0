@@ -61,6 +61,7 @@ public class Notificacion {
 	private String mensaje; // VARCHAR(500), NOT NULL (ck_notificaciones_mensaje_no_vacio)
 	
 	@CreationTimestamp
+	@NotNull
 	@Column(name = "fecha_notificacion", nullable = false, updatable = false)
 	private LocalDateTime fechaNotificacion; //DATETIME
 	
