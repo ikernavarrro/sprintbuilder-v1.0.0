@@ -26,7 +26,7 @@ import lombok.ToString;
 @AllArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @ToString
-public class Fases {
+public class Fase {
 	@Id
 	@NotNull
     @GeneratedValue(strategy = GenerationType.IDENTITY)
