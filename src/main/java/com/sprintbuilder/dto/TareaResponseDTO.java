@@ -1,5 +1,21 @@
 package com.sprintbuilder.dto;
 
-public record TareaResponseDTO() {
+import java.time.LocalDateTime;
 
-}
+import com.sprintbuilder.domain.enums.Prioridad;
+
+public record TareaResponseDTO(
+    Long id,
+    String nombre,
+    String descripcion,
+    Prioridad prioridad,
+    LocalDateTime fechaCreacion,
+    LocalDateTime fechaLimite,
+    LocalDateTime fechaActualizacion,
+    LocalDateTime fechaCompletada,
+    Integer orden,
+    Long idUsuarioAsignado,
+    Long idGrupoTarea,
+    Long idFase,
+    Long idTareaPadre
+) {}
