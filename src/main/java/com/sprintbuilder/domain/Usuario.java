@@ -20,6 +20,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -32,7 +33,13 @@ import lombok.Setter;
 import lombok.ToString;
 
 @Entity
-@Table(name = "USUARIOS")
+@Table(
+    name = "usuarios",
+    uniqueConstraints = {
+        @UniqueConstraint(name = "uq_usuarios_email", columnNames = {"email"}),
+        @UniqueConstraint(name = "uq_usuarios_google_id", columnNames = {"google_id"})
+    }
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -40,103 +47,110 @@ import lombok.ToString;
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @ToString
 public class Usuario {
-	
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	@Column(name = "id_usuario",nullable = false, unique = true)
-	@EqualsAndHashCode.Include
-	private Long id;
-	
-	@Column(nullable = false, unique = true, length = 255)
-	@Email
-	@Size(max = 255)
-	@NotBlank
-	private String email;
-	
-	@Column(name = "google_id",nullable = true, unique = true, length = 128)
-	@Size(max = 128)
-	private String googleId;
-	
-	@Column(nullable = true, length = 255)
-	@Size(max = 255)
-	private String hash;
-	
-	@Column(nullable = false, length = 20)
-	@Enumerated(EnumType.STRING)
-	@NotNull
-	private Proveedor proveedor = Proveedor.LOCAL;
-	
-	@Column(nullable = false, length = 100)
-	@Size(max = 100)
-	@NotBlank
-	private String nombre;
-	
-	@Column(nullable = true, length = 150)
-	@Size(max = 150)
-	private String apellidos;
-	
-	@Column(name = "rol_sistema", nullable = false, length = 20)
-	@Enumerated(EnumType.STRING)
-	@NotNull
-	private RolSistema rolSistema = RolSistema.USUARIO;
-	
-	@Column(nullable = false)
-	@NotNull
-	private Boolean activo = true;
-	
-	@Column(name = "avatar_url", nullable = true, length = 500)
-	@Size(max = 500)
-	private String avatarUrl;
-	
-	@Column(name = "fecha_creacion", nullable = false, updatable = false)
-	@CreationTimestamp
-	private LocalDateTime fechaCreacion;
-	
-	@Column(name = "ultimo_acceso", nullable = true)
-	private LocalDateTime ultimoAcceso;
-	
-	// Relación 1:N "Notifica" (ON DELETE CASCADE en BD)
-	@OneToMany(
-	        mappedBy = "usuario",
-	        cascade = CascadeType.ALL,
-	        orphanRemoval = true,
-	        fetch = FetchType.LAZY
-	    )
-	@ToString.Exclude
-	private List<Notificacion> notificaciones = new ArrayList<>();
-	
-	// Relación 1:N "Mandan" (ON DELETE RESTRICT en BD)
-	@OneToMany(
-	        mappedBy = "usuarioAutor",
-	        fetch = FetchType.LAZY
-	    )
-	@ToString.Exclude
-	private List<Mensaje> mensajes = new ArrayList<>();
-	
-	// Relación 1:N "Publica" (ON DELETE RESTRICT en BD)
-	@OneToMany(
-	        mappedBy = "usuarioAutor",
-	        fetch = FetchType.LAZY
-	    )
-	@ToString.Exclude
-	private List<Comentario> comentarios = new ArrayList<>();
-	
-	// Relación 1:N "Asignado" (ON DELETE SET NULL en BD)
-	@OneToMany(
-	        mappedBy = "usuarioAsignado",
-	        fetch = FetchType.LAZY
-	    )
-	@ToString.Exclude
-	private List<Tarea> tareas = new ArrayList<>();
-	
-	// Relación N:M "Pertenece" vía tabla intermedia (ON DELETE CASCADE en BD)
-	@OneToMany(
-	        mappedBy = "usuario",
-	        cascade = CascadeType.ALL,
-	        orphanRemoval = true,
-	        fetch = FetchType.LAZY
-	    )
-	@ToString.Exclude
-	private List<UsuarioEquipo> equipos = new ArrayList<>();
-	
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_usuario", nullable = false, updatable = false)
+    @EqualsAndHashCode.Include
+    private Long id;
+
+    @NotBlank
+    @Email
+    @Size(max = 255)
+    @Column(name = "email", nullable = false, unique = true, length = 255)
+    private String email;
+
+    @Size(max = 128)
+    @Column(name = "google_id", nullable = true, unique = true, length = 128)
+    private String googleId;
+
+    @Size(max = 255)
+    @Column(name = "hash", nullable = true, length = 255)
+    private String hash;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(name = "proveedor", nullable = false, length = 20)
+    private Proveedor proveedor = Proveedor.LOCAL;
+
+    @NotBlank
+    @Size(max = 100)
+    @Column(name = "nombre", nullable = false, length = 100)
+    private String nombre;
+
+    @Size(max = 150)
+    @Column(name = "apellidos", nullable = true, length = 150)
+    private String apellidos;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rol_sistema", nullable = false, length = 20)
+    private RolSistema rolSistema = RolSistema.USUARIO;
+
+    @NotNull
+    @Column(name = "activo", nullable = false)
+    private Boolean activo = true;
+
+    @Size(max = 500)
+    @Column(name = "avatar_url", nullable = true, length = 500)
+    private String avatarUrl;
+
+    @CreationTimestamp
+    @Column(name = "fecha_creacion", nullable = false, updatable = false)
+    private LocalDateTime fechaCreacion;
+
+    @Column(name = "ultimo_acceso", nullable = true)
+    private LocalDateTime ultimoAcceso;
+
+    // Relación 1:N "Notifica"
+    @OneToMany(
+        mappedBy = "usuario",
+        cascade = CascadeType.ALL,
+        orphanRemoval = true,
+        fetch = FetchType.LAZY
+    )
+    @ToString.Exclude
+    private List<Notificacion> notificaciones = new ArrayList<>();
+
+    // Relación 1:N "Crea"
+    @OneToMany(
+        mappedBy = "usuarioCreador",
+        fetch = FetchType.LAZY
+    )
+    @ToString.Exclude
+    private List<Equipo> equiposCreados = new ArrayList<>();
+
+    // Relación N:M "Pertenece"
+    @OneToMany(
+        mappedBy = "usuario",
+        cascade = CascadeType.ALL,
+        orphanRemoval = true,
+        fetch = FetchType.LAZY
+    )
+    @ToString.Exclude
+    private List<UsuarioEquipo> equipos = new ArrayList<>();
+
+    // Relación 1:N "Asignado"
+    @OneToMany(
+        mappedBy = "usuarioAsignado",
+        fetch = FetchType.LAZY
+    )
+    @ToString.Exclude
+    private List<Tarea> tareas = new ArrayList<>();
+
+    // Relación 1:N "Publica"
+    @OneToMany(
+        mappedBy = "usuarioAutor",
+        fetch = FetchType.LAZY
+    )
+    @ToString.Exclude
+    private List<Comentario> comentarios = new ArrayList<>();
+
+    // Relación 1:N "Mandan"
+    @OneToMany(
+        mappedBy = "usuarioAutor",
+        fetch = FetchType.LAZY
+    )
+    @ToString.Exclude
+    private List<Mensaje> mensajes = new ArrayList<>();
 }

@@ -1,1 +1,3 @@
-spring.application.name=sprintbuilder
+spring:
+  profiles:
+    active: dev
