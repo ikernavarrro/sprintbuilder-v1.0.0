@@ -1,0 +1,446 @@
+package com.sprintbuilder.service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.sprintbuilder.domain.Fase;
+import com.sprintbuilder.domain.GrupoTarea;
+import com.sprintbuilder.domain.Notificacion;
+import com.sprintbuilder.domain.Tablero;
+import com.sprintbuilder.domain.TableroGrupo;
+import com.sprintbuilder.domain.TablerosFases;
+import com.sprintbuilder.domain.Tarea;
+import com.sprintbuilder.domain.Usuario;
+import com.sprintbuilder.domain.UsuarioEquipo;
+import com.sprintbuilder.domain.enums.EstadoTablero;
+import com.sprintbuilder.domain.enums.Prioridad;
+import com.sprintbuilder.domain.enums.RolEquipo;
+import com.sprintbuilder.domain.enums.TipoNotificacion;
+import com.sprintbuilder.dto.TareaRequestDTO;
+import com.sprintbuilder.dto.TareaResponseDTO;
+import com.sprintbuilder.exception.RecursoNoEncontradoException;
+import com.sprintbuilder.exception.ReglaNegocioException;
+import com.sprintbuilder.mapper.TareaMapper;
+import com.sprintbuilder.repository.FaseRepository;
+import com.sprintbuilder.repository.GrupoTareaRepository;
+import com.sprintbuilder.repository.NotificacionRepository;
+import com.sprintbuilder.repository.TableroGrupoRepository;
+import com.sprintbuilder.repository.TablerosFasesRepository;
+import com.sprintbuilder.repository.TareaRepository;
+import com.sprintbuilder.repository.UsuarioEquipoRepository;
+import com.sprintbuilder.repository.UsuarioRepository;
+
+@Service
+public class TareaService {
+
+    private final TareaRepository tareaRepository;
+    private final GrupoTareaRepository grupoTareaRepository;
+    private final FaseRepository faseRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final TableroGrupoRepository tableroGrupoRepository;
+    private final TablerosFasesRepository tablerosFasesRepository;
+    private final UsuarioEquipoRepository usuarioEquipoRepository;
+    private final NotificacionRepository notificacionRepository;
+    private final TareaMapper tareaMapper;
+
+    public TareaService(
+            TareaRepository tareaRepository,
+            GrupoTareaRepository grupoTareaRepository,
+            FaseRepository faseRepository,
+            UsuarioRepository usuarioRepository,
+            TableroGrupoRepository tableroGrupoRepository,
+            TablerosFasesRepository tablerosFasesRepository,
+            UsuarioEquipoRepository usuarioEquipoRepository,
+            NotificacionRepository notificacionRepository,
+            TareaMapper tareaMapper) {
+        this.tareaRepository = tareaRepository;
+        this.grupoTareaRepository = grupoTareaRepository;
+        this.faseRepository = faseRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.tableroGrupoRepository = tableroGrupoRepository;
+        this.tablerosFasesRepository = tablerosFasesRepository;
+        this.usuarioEquipoRepository = usuarioEquipoRepository;
+        this.notificacionRepository = notificacionRepository;
+        this.tareaMapper = tareaMapper;
+    }
+
+    // Obtiene una tarea por su ID
+    @Transactional(readOnly = true)
+    public TareaResponseDTO obtenerPorId(Long id) {
+        return tareaMapper.toResponseDTO(buscarEntidadPorId(id));
+    }
+
+    // Lista todas las tareas de un tablero ordenadas por posición
+    @Transactional(readOnly = true)
+    public List<TareaResponseDTO> listarPorTablero(Long idTablero) {
+        return tareaMapper.toResponseDTOList(tareaRepository.findByTableroIdOrderByOrdenAsc(idTablero));
+    }
+
+    // Lista las tareas de un grupo de tareas ordenadas por posición
+    @Transactional(readOnly = true)
+    public List<TareaResponseDTO> listarPorGrupo(Long idGrupoTarea) {
+        return tareaMapper.toResponseDTOList(tareaRepository.findByGrupoTareaIdOrderByOrdenAsc(idGrupoTarea));
+    }
+
+    // Lista las tareas principales (sin tarea padre) de un grupo
+    @Transactional(readOnly = true)
+    public List<TareaResponseDTO> listarPrincipalesPorGrupo(Long idGrupoTarea) {
+        return tareaMapper.toResponseDTOList(tareaRepository.findByGrupoTareaIdAndTareaPadreIsNullOrderByOrdenAsc(idGrupoTarea));
+    }
+
+    // Lista las tareas ubicadas en una celda grupo + fase
+    @Transactional(readOnly = true)
+    public List<TareaResponseDTO> listarPorGrupoYFase(Long idGrupoTarea, Long idFase) {
+        return tareaMapper.toResponseDTOList(tareaRepository.findByGrupoTareaIdAndFaseIdOrderByOrdenAsc(idGrupoTarea, idFase));
+    }
+
+    // Lista las subtareas directas de una tarea padre
+    @Transactional(readOnly = true)
+    public List<TareaResponseDTO> listarSubtareas(Long idTareaPadre) {
+        return tareaMapper.toResponseDTOList(tareaRepository.findByTareaPadreIdOrderByOrdenAsc(idTareaPadre));
+    }
+
+    // Lista las tareas asignadas a un usuario ordenadas por fecha límite
+    @Transactional(readOnly = true)
+    public List<TareaResponseDTO> listarPorUsuarioAsignado(Long idUsuarioAsignado) {
+        return tareaMapper.toResponseDTOList(tareaRepository.findByUsuarioAsignadoIdOrderByFechaLimiteAsc(idUsuarioAsignado));
+    }
+
+    // Crea una tarea aplicando todas las validaciones de tablero, fase, límite WIP, jerarquía y notificaciones
+    @Transactional
+    public TareaResponseDTO crear(TareaRequestDTO dto) {
+        GrupoTarea grupo = grupoTareaRepository.findById(dto.idGrupoTarea())
+            .orElseThrow(() -> new RecursoNoEncontradoException("Grupo de tareas no encontrado con ID: " + dto.idGrupoTarea()));
+        Fase fase = faseRepository.findById(dto.idFase())
+            .orElseThrow(() -> new RecursoNoEncontradoException("Fase no encontrada con ID: " + dto.idFase()));
+
+        List<Tablero> tablerosDelGrupo = obtenerTablerosDelGrupoYValidarAbiertos(grupo.getId());
+        validarFaseDisponibleEnTableros(tablerosDelGrupo, fase);
+        validarLimiteWipParaEntrada(tablerosDelGrupo, fase);
+
+        Usuario asignado = resolverYValidarAsignado(dto.idUsuarioAsignado(), tablerosDelGrupo);
+        Tarea padre = resolverYValidarTareaPadre(null, dto.idTareaPadre(), grupo.getId());
+
+        if (dto.fechaLimite() != null && dto.fechaLimite().isBefore(LocalDateTime.now().minusMinutes(1))) {
+            throw new ReglaNegocioException("La fecha límite de la tarea no puede ser anterior a la fecha de creación.");
+        }
+
+        Tarea tarea = tareaMapper.toEntity(dto);
+        tarea.setNombre(dto.nombre().trim());
+        tarea.setGrupoTarea(grupo);
+        tarea.setFase(fase);
+        tarea.setUsuarioAsignado(asignado);
+        tarea.setTareaPadre(padre);
+        tarea.setOrden(dto.orden() != null
+            ? dto.orden()
+            : tareaRepository.findMaxOrdenByGrupoTareaIdAndFaseId(grupo.getId(), fase.getId()) + 1);
+
+        if (esFaseFinalizada(fase)) {
+            tarea.setFechaCompletada(LocalDateTime.now());
+        }
+
+        Tarea guardada = tareaRepository.save(tarea);
+
+        if (asignado != null) {
+            notificar(asignado, TipoNotificacion.TAREA_ASIGNADA,
+                "Se te ha asignado la tarea '" + guardada.getNombre() + "'.");
+        }
+        emitirAlertasSiCorresponde(guardada, tablerosDelGrupo, fase, true);
+
+        return tareaMapper.toResponseDTO(guardada);
+    }
+
+    // Actualiza una tarea validando cambio de grupo/fase, límite WIP, jerarquía acíclica y notificaciones
+    @Transactional
+    public TareaResponseDTO actualizar(Long id, TareaRequestDTO dto) {
+        Tarea tarea = buscarEntidadPorId(id);
+
+        Long idGrupoAnterior = tarea.getGrupoTarea().getId();
+        Long idFaseAnterior = tarea.getFase().getId();
+        Long idAsignadoAnterior = (tarea.getUsuarioAsignado() != null) ? tarea.getUsuarioAsignado().getId() : null;
+        Prioridad prioridadAnterior = tarea.getPrioridad();
+
+        // Validar que el tablero actual no esté cerrado
+        obtenerTablerosDelGrupoYValidarAbiertos(idGrupoAnterior);
+
+        GrupoTarea nuevoGrupo = grupoTareaRepository.findById(dto.idGrupoTarea())
+            .orElseThrow(() -> new RecursoNoEncontradoException("Grupo de tareas no encontrado con ID: " + dto.idGrupoTarea()));
+        Fase nuevaFase = faseRepository.findById(dto.idFase())
+            .orElseThrow(() -> new RecursoNoEncontradoException("Fase no encontrada con ID: " + dto.idFase()));
+
+        List<Tablero> tablerosDestino = obtenerTablerosDelGrupoYValidarAbiertos(nuevoGrupo.getId());
+        validarFaseDisponibleEnTableros(tablerosDestino, nuevaFase);
+
+        boolean cambiaDeFaseOGrupo = !idFaseAnterior.equals(nuevaFase.getId()) || !idGrupoAnterior.equals(nuevoGrupo.getId());
+        if (cambiaDeFaseOGrupo) {
+            validarLimiteWipParaEntrada(tablerosDestino, nuevaFase);
+        }
+
+        Usuario nuevoAsignado = resolverYValidarAsignado(dto.idUsuarioAsignado(), tablerosDestino);
+        Tarea nuevoPadre = resolverYValidarTareaPadre(id, dto.idTareaPadre(), nuevoGrupo.getId());
+
+        if (dto.fechaLimite() != null && tarea.getFechaCreacion() != null
+                && dto.fechaLimite().isBefore(tarea.getFechaCreacion())) {
+            throw new ReglaNegocioException("La fecha límite no puede ser anterior a la fecha de creación de la tarea.");
+        }
+
+        tarea.setNombre(dto.nombre().trim());
+        tarea.setDescripcion(dto.descripcion());
+        tarea.setPrioridad(dto.prioridad());
+        tarea.setFechaLimite(dto.fechaLimite());
+        tarea.setGrupoTarea(nuevoGrupo);
+        tarea.setFase(nuevaFase);
+        tarea.setUsuarioAsignado(nuevoAsignado);
+        tarea.setTareaPadre(nuevoPadre);
+
+        if (dto.orden() != null) {
+            tarea.setOrden(dto.orden());
+        } else if (cambiaDeFaseOGrupo) {
+            tarea.setOrden(tareaRepository.findMaxOrdenByGrupoTareaIdAndFaseId(nuevoGrupo.getId(), nuevaFase.getId()) + 1);
+        }
+
+        actualizarFechaCompletadaPorFase(tarea, nuevaFase, !idFaseAnterior.equals(nuevaFase.getId()));
+        Tarea guardada = tareaRepository.save(tarea);
+
+        if (nuevoAsignado != null && !nuevoAsignado.getId().equals(idAsignadoAnterior)) {
+            notificar(nuevoAsignado, TipoNotificacion.TAREA_ASIGNADA,
+                "Se te ha asignado la tarea '" + guardada.getNombre() + "'.");
+        }
+        boolean pasaAUrgente = guardada.getPrioridad() == Prioridad.URGENTE && prioridadAnterior != Prioridad.URGENTE;
+        if (cambiaDeFaseOGrupo || pasaAUrgente) {
+            emitirAlertasSiCorresponde(guardada, tablerosDestino, nuevaFase, pasaAUrgente);
+        }
+
+        return tareaMapper.toResponseDTO(guardada);
+    }
+
+    // Mueve una tarea de columna en el Kanban validando WIP, actualizando orden y gestionando completado automático
+    @Transactional
+    public TareaResponseDTO moverAFase(Long idTarea, Long idNuevaFase, Integer nuevoOrden) {
+        Tarea tarea = buscarEntidadPorId(idTarea);
+        List<Tablero> tableros = obtenerTablerosDelGrupoYValidarAbiertos(tarea.getGrupoTarea().getId());
+
+        Fase nuevaFase = faseRepository.findById(idNuevaFase)
+            .orElseThrow(() -> new RecursoNoEncontradoException("Fase no encontrada con ID: " + idNuevaFase));
+
+        validarFaseDisponibleEnTableros(tableros, nuevaFase);
+
+        boolean cambiaFase = !tarea.getFase().getId().equals(idNuevaFase);
+        if (cambiaFase) {
+            validarLimiteWipParaEntrada(tableros, nuevaFase);
+        }
+
+        Long idFaseAnterior = tarea.getFase().getId();
+        tarea.setFase(nuevaFase);
+        tarea.setOrden(nuevoOrden != null && nuevoOrden > 0
+            ? nuevoOrden
+            : tareaRepository.findMaxOrdenByGrupoTareaIdAndFaseId(tarea.getGrupoTarea().getId(), idNuevaFase) + 1);
+
+        actualizarFechaCompletadaPorFase(tarea, nuevaFase, cambiaFase);
+        Tarea guardada = tareaRepository.save(tarea);
+
+        if (cambiaFase) {
+            compactarOrdenCelda(tarea.getGrupoTarea().getId(), idFaseAnterior);
+            emitirAlertasSiCorresponde(guardada, tableros, nuevaFase, false);
+        }
+
+        return tareaMapper.toResponseDTO(guardada);
+    }
+
+    // Marca manualmente una tarea como completada
+    @Transactional
+    public TareaResponseDTO completarTarea(Long idTarea) {
+        Tarea tarea = buscarEntidadPorId(idTarea);
+        obtenerTablerosDelGrupoYValidarAbiertos(tarea.getGrupoTarea().getId());
+        tarea.setFechaCompletada(LocalDateTime.now());
+        return tareaMapper.toResponseDTO(tareaRepository.save(tarea));
+    }
+
+    // Reabre manualmente una tarea completada (fechaCompletada = null)
+    @Transactional
+    public TareaResponseDTO reabrirTarea(Long idTarea) {
+        Tarea tarea = buscarEntidadPorId(idTarea);
+        obtenerTablerosDelGrupoYValidarAbiertos(tarea.getGrupoTarea().getId());
+        tarea.setFechaCompletada(null);
+        return tareaMapper.toResponseDTO(tareaRepository.save(tarea));
+    }
+
+    // Elimina una tarea (y sus subtareas/comentarios por cascada) compactando el orden en su celda
+    @Transactional
+    public void eliminar(Long idTarea) {
+        Tarea tarea = buscarEntidadPorId(idTarea);
+        obtenerTablerosDelGrupoYValidarAbiertos(tarea.getGrupoTarea().getId());
+
+        Long idGrupo = tarea.getGrupoTarea().getId();
+        Long idFase = tarea.getFase().getId();
+
+        tareaRepository.delete(tarea);
+        tareaRepository.flush();
+        compactarOrdenCelda(idGrupo, idFase);
+    }
+
+    private Tarea buscarEntidadPorId(Long id) {
+        return tareaRepository.findById(id)
+            .orElseThrow(() -> new RecursoNoEncontradoException("Tarea no encontrada con ID: " + id));
+    }
+
+    private List<Tablero> obtenerTablerosDelGrupoYValidarAbiertos(Long idGrupoTarea) {
+        List<TableroGrupo> relaciones = tableroGrupoRepository.findByGrupoTareaId(idGrupoTarea);
+        List<Tablero> tableros = relaciones.stream().map(TableroGrupo::getTablero).toList();
+        for (Tablero tablero : tableros) {
+            if (tablero.getEstado() == EstadoTablero.CERRADO) {
+                throw new ReglaNegocioException("El tablero '" + tablero.getTitulo() + "' está CERRADO (modo solo lectura).");
+            }
+        }
+        return tableros;
+    }
+
+    private void validarFaseDisponibleEnTableros(List<Tablero> tableros, Fase fase) {
+        for (Tablero tablero : tableros) {
+            boolean disponible = tablerosFasesRepository.existsByTableroIdAndFaseId(tablero.getId(), fase.getId());
+            if (!disponible) {
+                throw new ReglaNegocioException("La fase '" + fase.getNombre()
+                    + "' no está configurada en el tablero '" + tablero.getTitulo() + "'.");
+            }
+        }
+    }
+
+    // Bloquea estrictamente la operación si se supera el límite WIP de la fase en alguno de los tableros
+    private void validarLimiteWipParaEntrada(List<Tablero> tableros, Fase fase) {
+        for (Tablero tablero : tableros) {
+            TablerosFases tf = tablerosFasesRepository.findByTableroIdAndFaseId(tablero.getId(), fase.getId())
+                .orElseThrow(() -> new ReglaNegocioException("La fase '" + fase.getNombre() + "' no pertenece al tablero."));
+            if (tf.getLimiteWip() != null) {
+                long actuales = tareaRepository.countByTableroIdAndFaseId(tablero.getId(), fase.getId());
+                if (actuales >= tf.getLimiteWip()) {
+                    throw new ReglaNegocioException("Límite WIP superado en la fase '" + fase.getNombre()
+                        + "' del tablero '" + tablero.getTitulo() + "' (máximo " + tf.getLimiteWip()
+                        + " tareas). La operación no se puede realizar.");
+                }
+            }
+        }
+    }
+
+    private Usuario resolverYValidarAsignado(Long idUsuarioAsignado, List<Tablero> tableros) {
+        if (idUsuarioAsignado == null) {
+            return null;
+        }
+        Usuario usuario = usuarioRepository.findById(idUsuarioAsignado)
+            .orElseThrow(() -> new RecursoNoEncontradoException("Usuario asignado no encontrado con ID: " + idUsuarioAsignado));
+        if (!Boolean.TRUE.equals(usuario.getActivo())) {
+            throw new ReglaNegocioException("No se puede asignar una tarea a un usuario inactivo.");
+        }
+        for (Tablero tablero : tableros) {
+            Long idEquipo = tablero.getEquipo().getId();
+            if (!usuarioEquipoRepository.existsByUsuarioIdAndEquipoId(usuario.getId(), idEquipo)) {
+                throw new ReglaNegocioException("El usuario asignado debe pertenecer al equipo '"
+                    + tablero.getEquipo().getNombre() + "' del tablero.");
+            }
+        }
+        return usuario;
+    }
+
+    // Valida subtarea multinivel (A -> B -> C...) del mismo grupo, sin autorreferencia ni ciclos
+    private Tarea resolverYValidarTareaPadre(Long idTareaActual, Long idTareaPadre, Long idGrupoTarea) {
+        if (idTareaPadre == null) {
+            return null;
+        }
+        if (idTareaActual != null && idTareaActual.equals(idTareaPadre)) {
+            throw new ReglaNegocioException("Una tarea no puede ser subtarea de sí misma.");
+        }
+        Tarea padre = buscarEntidadPorId(idTareaPadre);
+        if (!padre.getGrupoTarea().getId().equals(idGrupoTarea)) {
+            throw new ReglaNegocioException("La tarea padre debe pertenecer al mismo grupo de tareas.");
+        }
+        if (idTareaActual != null) {
+            Tarea ancestro = padre.getTareaPadre();
+            while (ancestro != null) {
+                if (ancestro.getId().equals(idTareaActual)) {
+                    throw new ReglaNegocioException("Jerarquía inválida: se ha detectado un ciclo entre tareas y subtareas.");
+                }
+                ancestro = ancestro.getTareaPadre();
+            }
+        }
+        return padre;
+    }
+
+    private void actualizarFechaCompletadaPorFase(Tarea tarea, Fase nuevaFase, boolean cambiaFase) {
+        if (!cambiaFase) {
+            return;
+        }
+        if (esFaseFinalizada(nuevaFase)) {
+            if (tarea.getFechaCompletada() == null) {
+                tarea.setFechaCompletada(LocalDateTime.now());
+            }
+        } else if (tarea.getFechaCompletada() != null) {
+            tarea.setFechaCompletada(null);
+        }
+    }
+
+    private boolean esFaseFinalizada(Fase fase) {
+        String nombre = fase.getNombre().trim().toLowerCase();
+        return nombre.equals("finalizado") || nombre.equals("completado") || nombre.equals("hecho");
+    }
+
+    private void compactarOrdenCelda(Long idGrupoTarea, Long idFase) {
+        List<Tarea> tareas = tareaRepository.findByGrupoTareaIdAndFaseIdOrderByOrdenAsc(idGrupoTarea, idFase);
+        for (int i = 0; i < tareas.size(); i++) {
+            int nuevoOrden = i + 1;
+            if (!tareas.get(i).getOrden().equals(nuevoOrden)) {
+                tareas.get(i).setOrden(nuevoOrden);
+                tareaRepository.save(tareas.get(i));
+            }
+        }
+    }
+
+    private void emitirAlertasSiCorresponde(Tarea tarea, List<Tablero> tableros, Fase fase, boolean alertaUrgente) {
+        if (alertaUrgente && tarea.getPrioridad() == Prioridad.URGENTE) {
+            if (tarea.getUsuarioAsignado() != null) {
+                notificar(tarea.getUsuarioAsignado(), TipoNotificacion.ALERTA,
+                    "La tarea '" + tarea.getNombre() + "' tiene prioridad URGENTE.");
+            }
+            notificarGestoresDeTableros(tableros, "Alerta: la tarea '" + tarea.getNombre() + "' ha sido marcada como URGENTE.");
+        }
+
+        if (fase.getNombre().trim().equalsIgnoreCase("Bloqueado")) {
+            notificarGestoresDeTableros(tableros,
+                "Bloqueo detectado: la tarea '" + tarea.getNombre() + "' ha pasado a la fase Bloqueado.");
+        }
+
+        for (Tablero tablero : tableros) {
+            TablerosFases tf = tablerosFasesRepository.findByTableroIdAndFaseId(tablero.getId(), fase.getId()).orElse(null);
+            if (tf != null && tf.getLimiteWip() != null) {
+                long total = tareaRepository.countByTableroIdAndFaseId(tablero.getId(), fase.getId());
+                if (total == tf.getLimiteWip()) {
+                    notificarGestoresDeTableros(List.of(tablero),
+                        "Límite WIP alcanzado (" + total + "/" + tf.getLimiteWip() + ") en la fase '"
+                            + fase.getNombre() + "' del tablero '" + tablero.getTitulo() + "'.");
+                }
+            }
+        }
+    }
+
+    private void notificarGestoresDeTableros(List<Tablero> tableros, String mensaje) {
+        for (Tablero tablero : tableros) {
+            List<UsuarioEquipo> gestores = usuarioEquipoRepository.findByEquipoIdAndRol(
+                tablero.getEquipo().getId(), RolEquipo.GESTOR);
+            for (UsuarioEquipo ue : gestores) {
+                if (Boolean.TRUE.equals(ue.getUsuario().getActivo())) {
+                    notificar(ue.getUsuario(), TipoNotificacion.ALERTA, mensaje);
+                }
+            }
+        }
+    }
+
+    private void notificar(Usuario usuario, TipoNotificacion tipo, String mensaje) {
+        Notificacion notificacion = new Notificacion();
+        notificacion.setUsuario(usuario);
+        notificacion.setTipo(tipo);
+        notificacion.setMensaje(mensaje);
+        notificacion.setLeido(false);
+        notificacionRepository.save(notificacion);
+    }
+}
