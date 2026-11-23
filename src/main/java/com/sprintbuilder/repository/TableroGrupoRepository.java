@@ -38,4 +38,8 @@ public interface TableroGrupoRepository extends JpaRepository<TableroGrupo, Long
     // Busca el valor máximo de orden asignado en un tablero (o devuelve 0 si está vacío) para calcular la siguiente posición
     @Query("SELECT COALESCE(MAX(tg.orden), 0) FROM TableroGrupo tg WHERE tg.tablero.id = :idTablero")
     Integer findMaxOrdenByTableroId(@Param("idTablero") Long idTablero);
+
+    // Busca las relaciones tablero-grupo de un tablero cargando el grupo de tareas en la misma consulta (evita N+1)
+    @Query("SELECT tg FROM TableroGrupo tg JOIN FETCH tg.grupoTarea WHERE tg.tablero.id = :idTablero ORDER BY tg.orden ASC")
+    List<TableroGrupo> findByTableroIdWithGrupoTareaOrderByOrdenAsc(@Param("idTablero") Long idTablero);
 }
