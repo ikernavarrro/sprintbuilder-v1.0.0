@@ -1,0 +1,36 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: mysql_container
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: sprintbuilder
+      MYSQL_USER: usuario_app
+      MYSQL_PASSWORD: password_seguro
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: springboot_app
+    restart: always
+    ports:
+      - "80:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: sprintbuilder
+      DB_USER: usuario_app
+      DB_PASSWORD: password_seguro
+      PORT: 8080
+    depends_on:
+      - db
+
+volumes:
+  mysql_data:
