@@ -25,27 +25,28 @@ public class AuthController {
     }
 
     @GetMapping("/login")
-    public String mostrarLogin() {
-        return "auth/login";
+    public String mostrarLogin(Model model) {
+        prepararFormularioRegistro(model);
+        model.addAttribute("modoInicial", "login");
+        return "auth/acceso";
     }
 
     @GetMapping("/registro")
     public String mostrarRegistro(Model model) {
-        if (!model.containsAttribute("usuarioForm")) {
-            model.addAttribute("usuarioForm", new UsuarioRequestDTO(
-                "", null, "", Proveedor.LOCAL, "", "", RolSistema.USUARIO, null
-            ));
-        }
-        return "auth/registro";
+        prepararFormularioRegistro(model);
+        model.addAttribute("modoInicial", "registro");
+        return "auth/acceso";
     }
 
     @PostMapping("/registro")
     public String procesarRegistro(
             @Valid @ModelAttribute("usuarioForm") UsuarioRequestDTO dto,
             BindingResult bindingResult,
+            Model model,
             RedirectAttributes redirectAttributes) {
         if (bindingResult.hasErrors()) {
-            return "auth/registro";
+            model.addAttribute("modoInicial", "registro");
+            return "auth/acceso";
         }
 
         UsuarioRequestDTO dtoSeguro = new UsuarioRequestDTO(
@@ -62,5 +63,13 @@ public class AuthController {
         usuarioService.crear(dtoSeguro);
         redirectAttributes.addFlashAttribute("mensajeExito", "Cuenta creada correctamente. Ya puedes iniciar sesión.");
         return "redirect:/login";
+    }
+
+    private void prepararFormularioRegistro(Model model) {
+        if (!model.containsAttribute("usuarioForm")) {
+            model.addAttribute("usuarioForm", new UsuarioRequestDTO(
+                "", null, "", Proveedor.LOCAL, "", "", RolSistema.USUARIO, null
+            ));
+        }
     }
 }

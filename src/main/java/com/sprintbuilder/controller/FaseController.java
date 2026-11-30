@@ -2,7 +2,6 @@ package com.sprintbuilder.controller;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -14,8 +13,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.sprintbuilder.dto.FaseRequestDTO;
 import com.sprintbuilder.security.SprintBuilderUserDetails;
 import com.sprintbuilder.service.FaseService;
-import com.sprintbuilder.service.NotificacionService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 @Controller
@@ -23,25 +22,14 @@ import jakarta.validation.Valid;
 public class FaseController {
 
     private final FaseService faseService;
-    private final NotificacionService notificacionService;
 
-    public FaseController(
-            FaseService faseService,
-            NotificacionService notificacionService) {
+    public FaseController(FaseService faseService) {
         this.faseService = faseService;
-        this.notificacionService = notificacionService;
     }
 
     @GetMapping
-    public String listarFases(
-            @AuthenticationPrincipal SprintBuilderUserDetails userDetails,
-            Model model) {
-        model.addAttribute("fases", faseService.listarTodas());
-        model.addAttribute("notificacionesNoLeidas", notificacionService.contarNoLeidas(userDetails.getId()));
-        if (!model.containsAttribute("faseForm")) {
-            model.addAttribute("faseForm", new FaseRequestDTO(""));
-        }
-        return "fases/lista";
+    public String listarFases(@AuthenticationPrincipal SprintBuilderUserDetails userDetails) {
+        return esProfesor(userDetails) ? "redirect:/equipos" : "redirect:/workspace";
     }
 
     @PostMapping
@@ -49,16 +37,19 @@ public class FaseController {
             @Valid @ModelAttribute("faseForm") FaseRequestDTO dto,
             BindingResult bindingResult,
             @AuthenticationPrincipal SprintBuilderUserDetails userDetails,
-            RedirectAttributes redirectAttributes,
-            Model model) {
+            HttpServletRequest request,
+            RedirectAttributes redirectAttributes) {
+        if (esProfesor(userDetails)) {
+            redirectAttributes.addFlashAttribute("mensajeError", "Modo solo lectura: los profesores no pueden modificar fases.");
+            return "redirect:/equipos";
+        }
         if (bindingResult.hasErrors()) {
-            model.addAttribute("fases", faseService.listarTodas());
-            model.addAttribute("notificacionesNoLeidas", notificacionService.contarNoLeidas(userDetails.getId()));
-            return "fases/lista";
+            redirectAttributes.addFlashAttribute("mensajeError", "El nombre de la fase es obligatorio.");
+            return redirigirAWorkspace(request);
         }
         faseService.crear(dto);
         redirectAttributes.addFlashAttribute("mensajeExito", "Fase '" + dto.nombre().trim() + "' creada.");
-        return "redirect:/fases";
+        return redirigirAWorkspace(request);
     }
 
     @PostMapping("/{id}/actualizar")
@@ -66,22 +57,44 @@ public class FaseController {
             @PathVariable Long id,
             @Valid @ModelAttribute FaseRequestDTO dto,
             BindingResult bindingResult,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails,
+            HttpServletRequest request,
             RedirectAttributes redirectAttributes) {
+        if (esProfesor(userDetails)) {
+            redirectAttributes.addFlashAttribute("mensajeError", "Modo solo lectura: los profesores no pueden modificar fases.");
+            return "redirect:/equipos";
+        }
         if (bindingResult.hasErrors()) {
             redirectAttributes.addFlashAttribute("mensajeError", "El nombre de la fase no es válido.");
-            return "redirect:/fases";
+            return redirigirAWorkspace(request);
         }
         faseService.actualizar(id, dto);
         redirectAttributes.addFlashAttribute("mensajeExito", "Fase actualizada.");
-        return "redirect:/fases";
+        return redirigirAWorkspace(request);
     }
 
     @PostMapping("/{id}/eliminar")
     public String eliminarFase(
             @PathVariable Long id,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails,
+            HttpServletRequest request,
             RedirectAttributes redirectAttributes) {
+        if (esProfesor(userDetails)) {
+            redirectAttributes.addFlashAttribute("mensajeError", "Modo solo lectura: los profesores no pueden modificar fases.");
+            return "redirect:/equipos";
+        }
         faseService.eliminar(id);
         redirectAttributes.addFlashAttribute("mensajeExito", "Fase eliminada.");
-        return "redirect:/fases";
+        return redirigirAWorkspace(request);
+    }
+
+    private String redirigirAWorkspace(HttpServletRequest request) {
+        String referer = request.getHeader("Referer");
+        return (referer != null && referer.contains("/workspace")) ? "redirect:" + referer : "redirect:/workspace";
+    }
+
+    private boolean esProfesor(SprintBuilderUserDetails userDetails) {
+        return userDetails.getAuthorities().stream()
+            .anyMatch(a -> "ROLE_MODERADOR".equals(a.getAuthority()));
     }
 }

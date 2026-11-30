@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es"
+      data-theme="light"
+      data-bs-theme="light"
+      xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Supervisión de Equipos')}"></head>
+<body class="sb-has-dock sb-app-loading d-flex flex-column min-vh-100">
+
+<!-- Fondo animado fluido global -->
+<div th:replace="~{fragments/layout :: ambientBackdrop}"></div>
+
+<!-- Loader Skeleton Pro -->
+<div th:replace="~{fragments/layout :: pageLoader('Cargando supervisión...')}"></div>
+
+<div class="sb-app-stage d-flex flex-column flex-grow-1">
+
+    <!-- Alertas flash -->
+    <div th:replace="~{fragments/layout :: flashAlerts}"></div>
+
+    <main class="container-fluid px-3 px-lg-4 py-3 flex-grow-1">
+
+        <!-- Cabecera solo lectura -->
+        <section class="sb-slab p-3 mb-3" data-bencho-reveal>
+            <div class="row g-3 align-items-center">
+                <div class="col-12 col-lg-7">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="sb-brand-mark d-none d-sm-inline-flex" style="width: 30px; height: 30px; border-radius: 9px; font-size: 0.82rem;">
+                            <i class="bi bi-binoculars-fill"></i>
+                        </span>
+                        <h1 class="h5 fw-bold mb-0">Supervisión de Equipos</h1>
+                        <span class="sb-pill-badge badge-prioridad-BAJA">
+                            <i class="bi bi-eye-fill"></i>Solo lectura
+                        </span>
+                    </div>
+                    <p class="small text-secondary mb-0 mt-1">
+                        Inspecciona el estado de los equipos, sus integrantes y el progreso real de cada tablero Kanban.
+                    </p>
+                </div>
+
+                <div class="col-12 col-lg-5">
+                    <div class="d-flex flex-wrap justify-content-lg-end gap-2">
+                        <span class="sb-pill-badge sb-slab-subtle text-body">
+                            <i class="bi bi-people-fill text-primary"></i>
+                            <span data-rolling-counter="1"
+                                  th:attr="data-rolling-counter=${totalEquipos != null ? totalEquipos : 0}"
+                                  th:text="${totalEquipos != null ? totalEquipos : 0}">1</span>
+                            <span>equipos</span>
+                        </span>
+                        <span class="sb-pill-badge sb-slab-subtle text-body" th:if="${equipo != null}">
+                            <i class="bi bi-person-badge text-primary"></i>
+                            <span data-rolling-counter="4"
+                                  th:attr="data-rolling-counter=${miembros != null ? #lists.size(miembros) : 0}"
+                                  th:text="${miembros != null ? #lists.size(miembros) : 0}">4</span>
+                            <span>miembros</span>
+                        </span>
+                        <span class="sb-pill-badge badge-estado-ACTIVO" th:if="${tableroSeleccionado != null}">
+                            <i class="bi bi-graph-up-arrow"></i>
+                            <span data-rolling-counter="0"
+                                  data-counter-suffix="%"
+                                  th:attr="data-rolling-counter=${porcentajeAvance != null ? porcentajeAvance : 0}"
+                                  th:text="${(porcentajeAvance != null ? porcentajeAvance : 0) + '%'}">0%</span>
+                            <span>avance</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="row g-3 align-items-start">
+            <aside class="col-12 col-lg-3" data-bencho-reveal>
+                <div class="sb-slab p-3">
+                    <form th:action="@{/equipos}" method="get" class="mb-3 d-flex gap-2">
+                        <div class="sb-search-shell flex-grow-1">
+                            <i class="bi bi-search sb-search-ico" aria-hidden="true"></i>
+                            <input type="search" name="q" th:value="${busqueda}" class="form-control form-control-sm" placeholder="Filtrar equipo..." aria-label="Filtrar equipo"/>
+                        </div>
+                        <a th:if="${busqueda != null and !#strings.isEmpty(busqueda)}" th:href="@{/equipos}" class="btn btn-bencho-secondary btn-sm px-2" aria-label="Limpiar">
+                            <i class="bi bi-x-lg"></i>
+                        </a>
+                    </form>
+
+                    <div th:if="${equipos == null or #lists.isEmpty(equipos)}" class="text-center py-4 text-secondary small">
+                        <i class="bi bi-people fs-3 d-block mb-1"></i>No hay equipos que mostrar.
+                    </div>
+
+                    <div th:if="${equipos != null and !#lists.isEmpty(equipos)}" class="d-flex flex-column gap-2">
+                        <a th:each="equipoItem : ${equipos}"
+                           th:href="@{/equipos/{id}(id=${equipoItem.id})}"
+                           class="sb-slab-subtle p-2 px-3 text-decoration-none d-flex align-items-center justify-content-between gap-2 sb-slab-interactive"
+                           th:classappend="${equipo != null and equipoItem.id == equipo.id ? 'border-primary shadow-sm' : ''}">
+                            <div class="d-flex align-items-center gap-2 min-w-0">
+                                <img th:if="${equipoItem.logoUrl != null and !#strings.isEmpty(equipoItem.logoUrl)}"
+                                     th:src="${equipoItem.logoUrl}"
+                                     th:alt="${equipoItem.nombre}"
+                                     loading="lazy"
+                                     class="rounded-3 object-fit-cover flex-shrink-0"
+                                     style="width: 34px; height: 34px;"/>
+                                <span th:if="${equipoItem.logoUrl == null or #strings.isEmpty(equipoItem.logoUrl)}"
+                                      class="sb-avatar"
+                                      th:text="${#strings.toUpperCase(#strings.substring(equipoItem.nombre, 0, 1))}">E</span>
+                                <div class="min-w-0">
+                                    <div class="small fw-semibold text-body text-truncate" th:text="${equipoItem.nombre}">Equipo</div>
+                                    <div class="text-secondary" style="font-size: 0.7rem;"
+                                         th:if="${equipoItem.fechaCreacion != null}"
+                                         th:text="${#temporals.format(equipoItem.fechaCreacion, 'dd/MM/yyyy')}">01/01/2026</div>
+                                </div>
+                            </div>
+                            <span class="sb-pill-badge flex-shrink-0"
+                                  th:classappend="'badge-estado-' + ${equipoItem.estado}"
+                                  th:text="${equipoItem.estado}">ACTIVO</span>
+                        </a>
+                    </div>
+                </div>
+            </aside>
+
+            <section class="col-12 col-lg-9 d-flex flex-column gap-3">
+                <div th:if="${equipo == null}" class="sb-slab p-5 text-center text-secondary" data-bencho-reveal>
+                    <i class="bi bi-binoculars fs-1 d-block mb-2"></i>
+                    <p class="small mb-0">Selecciona un equipo para supervisar su progreso.</p>
+                </div>
+
+                <th:block th:if="${equipo != null}">
+                    <div class="sb-slab p-3 p-md-4" data-bencho-reveal>
+                        <div class="row g-3 align-items-center">
+                            <div class="col-12 col-md-7">
+                                <div class="d-flex align-items-center gap-3">
+                                    <img th:if="${equipo.logoUrl != null and !#strings.isEmpty(equipo.logoUrl)}"
+                                         th:src="${equipo.logoUrl}" th:alt="${equipo.nombre}" loading="lazy"
+                                         class="rounded-4 object-fit-cover border flex-shrink-0" style="width: 46px; height: 46px;"/>
+                                    <span th:if="${equipo.logoUrl == null or #strings.isEmpty(equipo.logoUrl)}"
+                                          class="sb-avatar fs-6" style="width: 46px; height: 46px; border-radius: 14px;"
+                                          th:text="${#strings.toUpperCase(#strings.substring(equipo.nombre, 0, 1))}">E</span>
+                                    <div class="min-w-0">
+                                        <div class="d-flex flex-wrap align-items-center gap-2">
+                                            <h2 class="h5 fw-bold mb-0 text-truncate" th:text="${equipo.nombre}">Equipo</h2>
+                                            <span class="sb-pill-badge" th:classappend="'badge-estado-' + ${equipo.estado}" th:text="${equipo.estado}">ACTIVO</span>
+                                        </div>
+                                        <div class="small text-secondary" th:if="${equipo.fechaCreacion != null}"
+                                             th:text="'Creado el ' + ${#temporals.format(equipo.fechaCreacion, 'dd/MM/yyyy')}">01/01/2026</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-12 col-md-5">
+                                <div class="d-flex align-items-center justify-content-md-end gap-2" th:if="${tableros != null and !#lists.isEmpty(tableros)}">
+                                    <label for="selectTableroProf" class="small text-secondary mb-0">Tablero</label>
+                                    <select id="selectTableroProf" class="form-select form-select-sm js-auto-navigate" style="max-width: 240px;">
+                                        <option th:each="tb : ${tableros}"
+                                                th:value="@{/equipos/{id}(id=${equipo.id}, tableroId=${tb.id})}"
+                                                th:selected="${tableroSeleccionado != null and tb.id == tableroSeleccionado.id}"
+                                                th:text="${tb.titulo + ' (' + tb.estado + ')'}">Tablero</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+                            <span th:if="${miembros == null or #lists.isEmpty(miembros)}" class="small text-secondary">Sin miembros.</span>
+                            <div th:each="m : ${miembros}" class="sb-slab-subtle py-1 px-2 d-inline-flex align-items-center gap-2">
+                                <span class="sb-avatar" style="width: 24px; height: 24px; font-size: 0.68rem;"
+                                      th:text="${#strings.toUpperCase(#strings.substring(m.nombreUsuario, 0, 1))}">A</span>
+                                <span class="small fw-medium" th:text="${m.nombreUsuario}">Nombre</span>
+                                <span class="sb-pill-badge sb-slab text-secondary" style="font-size: 0.65rem;" th:text="${m.rol}">ROL</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sb-slab p-3 p-md-4" data-bencho-reveal>
+                        <div th:if="${tableroSeleccionado == null}" class="text-center py-4 text-secondary small">
+                            <i class="bi bi-kanban fs-2 d-block mb-1"></i>Este equipo todavía no tiene tableros.
+                        </div>
+
+                        <th:block th:if="${tableroSeleccionado != null}">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                                <div>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <h3 class="h6 fw-semibold mb-0" th:text="${tableroSeleccionado.titulo}">Tablero</h3>
+                                        <span class="sb-pill-badge" th:classappend="'badge-estado-' + ${tableroSeleccionado.estado}" th:text="${tableroSeleccionado.estado}">ACTIVO</span>
+                                    </div>
+                                    <p class="small text-secondary mb-0 mt-1"
+                                       th:if="${tableroSeleccionado.descripcion != null and !#strings.isEmpty(tableroSeleccionado.descripcion)}"
+                                       th:text="${tableroSeleccionado.descripcion}">Descripción</p>
+                                </div>
+
+                                <div class="small text-secondary" th:if="${tableroSeleccionado.fechaInicio != null or tableroSeleccionado.fechaFin != null}">
+                                    <i class="bi bi-calendar-range me-1"></i>
+                                    <span th:text="${tableroSeleccionado.fechaInicio != null ? #temporals.format(tableroSeleccionado.fechaInicio, 'dd/MM/yy') : '—'}">01/01/26</span>
+                                    <span>→</span>
+                                    <span th:text="${tableroSeleccionado.fechaFin != null ? #temporals.format(tableroSeleccionado.fechaFin, 'dd/MM/yy') : '—'}">21/01/26</span>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span class="text-secondary">Progreso del tablero</span>
+                                    <strong th:text="${(porcentajeAvance != null ? porcentajeAvance : 0) + '%'}">0%</strong>
+                                </div>
+                                <div class="sb-focus-track">
+                                    <div class="sb-focus-fill" th:style="'transform: scaleX(' + ${(porcentajeAvance != null ? porcentajeAvance : 0) / 100.0} + ')'"></div>
+                                </div>
+                            </div>
+
+                            <div class="kanban-board">
+                                <article th:each="col : ${columnas}" class="kanban-column">
+                                    <div class="d-flex align-items-center justify-content-between gap-2 px-1">
+                                        <h4 class="h6 fw-semibold mb-0 text-truncate"
+                                            th:text="${mapaFases != null and mapaFases.containsKey(col.idFase) ? mapaFases.get(col.idFase) : 'Fase #' + col.idFase}">Fase</h4>
+                                        <span th:if="${col.limiteWip != null}" class="sb-pill-badge badge-estado-INACTIVO" th:text="'WIP ' + ${col.limiteWip}">WIP 3</span>
+                                    </div>
+                                    <div class="kanban-column-body">
+                                        <div th:each="t : ${tareas}"
+                                             th:if="${t.idFase == col.idFase}"
+                                             class="kanban-card"
+                                             style="cursor: default;"
+                                             th:classappend="${t.fechaCompletada != null ? 'kanban-card-completed' : ''}">
+                                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                                <span th:if="${t.prioridad != null}" class="sb-pill-badge" th:classappend="'badge-prioridad-' + ${t.prioridad}" th:text="${t.prioridad}">ALTA</span>
+                                                <span class="text-secondary text-truncate" style="font-size: 0.72rem;" th:if="${t.nombreGrupoTarea != null}" th:text="${t.nombreGrupoTarea}">Grupo</span>
+                                            </div>
+                                            <div class="kanban-card-title small fw-semibold mb-1"
+                                                 style="cursor: default;"
+                                                 th:classappend="${t.fechaCompletada != null ? 'text-decoration-line-through text-secondary' : ''}"
+                                                 th:text="${t.nombre}">Tarea</div>
+                                            <p class="text-secondary mb-2" style="font-size: 0.76rem;"
+                                               th:if="${t.descripcion != null and !#strings.isEmpty(t.descripcion)}"
+                                               th:text="${t.descripcion}">Descripción</p>
+                                            <div class="d-flex align-items-center justify-content-between gap-2 pt-2 border-top text-secondary" style="font-size: 0.72rem;">
+                                                <span th:text="${t.fechaLimite != null ? #temporals.format(t.fechaLimite, 'dd/MM HH:mm') : 'Sin fecha'}">Sin fecha</span>
+                                                <span th:text="${t.nombreUsuarioAsignado != null ? t.nombreUsuarioAsignado : 'Sin asignar'}">Responsable</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </article>
+                            </div>
+                        </th:block>
+                    </div>
+                </th:block>
+            </section>
+        </div>
+    </main>
+</div>
+
+<!-- Isla flotante inferior Profesor + Perfil -->
+<div th:replace="~{fragments/layout :: dock('Profesor', false, false)}"></div>
+<div th:replace="~{fragments/layout :: modalPerfil}"></div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
