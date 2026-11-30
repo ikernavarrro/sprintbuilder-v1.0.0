@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page('Fases Globales', ~{::#fases-lista-inner})}">
+<body>
+    <div id="fases-lista-inner">
+
+        <!-- Cabecera -->
+        <div class="mb-4">
+            <h1 class="h2 fw-bold mb-1">Fases Globales</h1>
+            <p class="text-secondary mb-0">Administra las columnas reutilizables disponibles para todos los tableros Kanban.</p>
+        </div>
+
+        <!-- Formulario superior para crear fase -->
+        <div class="sb-card p-4 mb-4">
+            <h2 class="h6 fw-semibold mb-3 d-flex align-items-center gap-2">
+                <i class="bi bi-plus-circle text-primary"></i>
+                <span>Añadir nueva fase</span>
+            </h2>
+            <form method="post" th:action="@{/fases}" th:object="${faseForm}" class="row g-2 align-items-start">
+                <div class="col-12 col-md">
+                    <label for="nuevaFaseNombre" class="visually-hidden">Nombre de la fase</label>
+                    <input type="text"
+                           id="nuevaFaseNombre"
+                           th:field="*{nombre}"
+                           class="form-control"
+                           th:classappend="${#fields.hasErrors('nombre')} ? 'is-invalid' : ''"
+                           maxlength="80"
+                           placeholder="Ej. En Revisión, QA, Desplegado..."
+                           required/>
+                    <div class="invalid-feedback" th:if="${#fields.hasErrors('nombre')}" th:errors="*{nombre}">
+                        El nombre de la fase no es válido.
+                    </div>
+                </div>
+                <div class="col-12 col-md-auto">
+                    <button type="submit"
+                            class="btn btn-apple-primary w-100 d-inline-flex align-items-center justify-content-center gap-1">
+                        <i class="bi bi-plus-lg"></i>
+                        <span>Crear Fase</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Listado estilo Apple con edición inline y eliminación -->
+        <div class="sb-card p-4">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h2 class="h5 fw-semibold mb-0">Fases registradas</h2>
+                <span class="sb-badge sb-badge-inactivo" th:text="${#lists.size(fases) + ' fases'}">0 fases</span>
+            </div>
+
+            <div class="table-responsive" th:if="${!#lists.isEmpty(fases)}">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr class="small text-secondary text-uppercase">
+                            <th scope="col" class="border-0 ps-0" style="width: 80px;">ID</th>
+                            <th scope="col" class="border-0">Nombre de la fase</th>
+                            <th scope="col" class="border-0 text-end pe-0" style="width: 140px;">Eliminar</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="f : ${fases}">
+                            <td class="ps-0 text-secondary small fw-medium" th:text="${'#' + f.id}">#1</td>
+                            <td>
+                                <form method="post"
+                                      th:action="@{/fases/{id}/actualizar(id=${f.id})}"
+                                      class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-2 m-0">
+                                    <input type="text"
+                                           name="nombre"
+                                           th:value="${f.nombre}"
+                                           class="form-control form-control-sm"
+                                           maxlength="80"
+                                           aria-label="Nombre de la fase"
+                                           required/>
+                                    <button type="submit"
+                                            class="btn btn-apple-secondary btn-sm flex-shrink-0 d-inline-flex align-items-center justify-content-center gap-1">
+                                        <i class="bi bi-check2"></i>
+                                        <span>Guardar</span>
+                                    </button>
+                                </form>
+                            </td>
+                            <td class="text-end pe-0">
+                                <form method="post"
+                                      th:action="@{/fases/{id}/eliminar(id=${f.id})}"
+                                      th:data-confirm="${'¿Eliminar la fase ' + f.nombre + '? No se podrá eliminar si está asignada a algún tablero.'}"
+                                      data-confirm-variant="danger"
+                                      class="d-inline m-0">
+                                    <button type="submit"
+                                            class="btn btn-apple-ghost btn-sm text-danger d-inline-flex align-items-center gap-1"
+                                            title="Eliminar fase">
+                                        <i class="bi bi-trash3"></i>
+                                        <span>Eliminar</span>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div th:if="${#lists.isEmpty(fases)}" class="text-center py-4 text-secondary">
+                No hay fases globales creadas todavía.
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
