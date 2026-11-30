@@ -17,17 +17,24 @@ public class UsuarioEquipoMapper {
             return null;
         }
 
-        Long idUsuario = (entity.getUsuario() != null)
-            ? entity.getUsuario().getId()
-            : null;
+        Long idUsuario = null;
+        String nombreUsuario = null;
+        String emailUsuario = null;
+        if (entity.getUsuario() != null) {
+            idUsuario = entity.getUsuario().getId();
+            String apellidos = entity.getUsuario().getApellidos();
+            nombreUsuario = entity.getUsuario().getNombre()
+                + (apellidos != null && !apellidos.isBlank() ? " " + apellidos : "");
+            emailUsuario = entity.getUsuario().getEmail();
+        }
 
-        Long idEquipo = (entity.getEquipo() != null)
-            ? entity.getEquipo().getId()
-            : null;
+        Long idEquipo = (entity.getEquipo() != null) ? entity.getEquipo().getId() : null;
 
         return new UsuarioEquipoResponseDTO(
             entity.getId(),
             idUsuario,
+            nombreUsuario,
+            emailUsuario,
             idEquipo,
             entity.getRol()
         );

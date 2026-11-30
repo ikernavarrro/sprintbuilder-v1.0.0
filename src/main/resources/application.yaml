@@ -4,10 +4,14 @@ spring:
   security:
     oauth2:
       client:
-       registration:
-        google:
-          client-id: ${GOOGLE_CLIENT_ID_SPRINTBUILDER:change-me}
-          client-secret: ${GOOGLE_CLIENT_SECRET_SPRINTBUILDER:change-me}
-          scope:
-            - email
-            - profile
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID_SPRINTBUILDER:change-me}
+            client-secret: ${GOOGLE_CLIENT_SECRET_SPRINTBUILDER:change-me}
+            scope:
+              - openid
+              - profile
+              - email
+
+server:
+  port: ${PORT:8080}

@@ -59,9 +59,20 @@ public class EquipoController {
             @RequestParam(required = false) String q,
             Model model) {
         Long idUsuario = userDetails.getId();
-        model.addAttribute("equipos", (q != null && !q.isBlank())
-            ? equipoService.buscarPorNombre(q.trim())
-            : equipoService.listarPorMiembro(idUsuario));
+        boolean esAdmin = userDetails.getAuthorities().stream()
+            .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+
+        var baseEquipos = esAdmin
+            ? equipoService.listarTodos()
+            : equipoService.listarPorMiembro(idUsuario);
+
+        var equiposFiltrados = (q != null && !q.isBlank())
+            ? baseEquipos.stream()
+                .filter(e -> e.nombre().toLowerCase().contains(q.trim().toLowerCase()))
+                .toList()
+            : baseEquipos;
+
+        model.addAttribute("equipos", equiposFiltrados);
         model.addAttribute("busqueda", q);
         model.addAttribute("notificacionesNoLeidas", notificacionService.contarNoLeidas(idUsuario));
         if (!model.containsAttribute("nuevoEquipoForm")) {

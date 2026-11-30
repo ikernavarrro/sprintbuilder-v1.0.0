@@ -17,13 +17,16 @@ public class ComentarioMapper {
             return null;
         }
 
-        Long idUsuarioAutor = (entity.getUsuarioAutor() != null)
-            ? entity.getUsuarioAutor().getId()
-            : null;
+        Long idUsuarioAutor = null;
+        String nombreUsuarioAutor = null;
+        if (entity.getUsuarioAutor() != null) {
+            idUsuarioAutor = entity.getUsuarioAutor().getId();
+            String apellidos = entity.getUsuarioAutor().getApellidos();
+            nombreUsuarioAutor = entity.getUsuarioAutor().getNombre()
+                + (apellidos != null && !apellidos.isBlank() ? " " + apellidos : "");
+        }
 
-        Long idTarea = (entity.getTarea() != null)
-            ? entity.getTarea().getId()
-            : null;
+        Long idTarea = (entity.getTarea() != null) ? entity.getTarea().getId() : null;
 
         return new ComentarioResponseDTO(
             entity.getId(),
@@ -31,6 +34,7 @@ public class ComentarioMapper {
             entity.getFechaPublicacion(),
             entity.getFechaEdicion(),
             idUsuarioAutor,
+            nombreUsuarioAutor,
             idTarea
         );
     }

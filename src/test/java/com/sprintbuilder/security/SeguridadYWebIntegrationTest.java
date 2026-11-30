@@ -101,7 +101,7 @@ class SeguridadYWebIntegrationTest {
     void rutaProtegidaSinAutenticacion_redirigeALogin() throws Exception {
         mockMvc.perform(get("/equipos"))
             .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrlPattern("**/login"));
+            .andExpect(redirectedUrl("/login"));
     }
 
     @Test

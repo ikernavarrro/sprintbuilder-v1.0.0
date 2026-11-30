@@ -8,6 +8,8 @@ public record MensajeResponseDTO(
     LocalDateTime fechaPublicacion,
     LocalDateTime fechaEdicion,
     Long idUsuarioAutor,
+    String nombreUsuarioAutor,
     Long idEquipo,
-    Long idTareaEtiquetada
+    Long idTareaEtiquetada,
+    String nombreTareaEtiquetada
 ) {}

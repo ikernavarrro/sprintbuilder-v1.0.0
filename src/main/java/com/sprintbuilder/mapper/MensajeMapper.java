@@ -17,17 +17,19 @@ public class MensajeMapper {
             return null;
         }
 
-        Long idUsuarioAutor = (entity.getUsuarioAutor() != null)
-            ? entity.getUsuarioAutor().getId()
-            : null;
+        Long idUsuarioAutor = null;
+        String nombreUsuarioAutor = null;
+        if (entity.getUsuarioAutor() != null) {
+            idUsuarioAutor = entity.getUsuarioAutor().getId();
+            String apellidos = entity.getUsuarioAutor().getApellidos();
+            nombreUsuarioAutor = entity.getUsuarioAutor().getNombre()
+                + (apellidos != null && !apellidos.isBlank() ? " " + apellidos : "");
+        }
 
-        Long idEquipo = (entity.getEquipo() != null)
-            ? entity.getEquipo().getId()
-            : null;
+        Long idEquipo = (entity.getEquipo() != null) ? entity.getEquipo().getId() : null;
 
-        Long idTareaEtiquetada = (entity.getTareaEtiquetada() != null)
-            ? entity.getTareaEtiquetada().getId()
-            : null;
+        Long idTareaEtiquetada = (entity.getTareaEtiquetada() != null) ? entity.getTareaEtiquetada().getId() : null;
+        String nombreTareaEtiquetada = (entity.getTareaEtiquetada() != null) ? entity.getTareaEtiquetada().getNombre() : null;
 
         return new MensajeResponseDTO(
             entity.getId(),
@@ -35,8 +37,10 @@ public class MensajeMapper {
             entity.getFechaPublicacion(),
             entity.getFechaEdicion(),
             idUsuarioAutor,
+            nombreUsuarioAutor,
             idEquipo,
-            idTareaEtiquetada
+            idTareaEtiquetada,
+            nombreTareaEtiquetada
         );
     }
 

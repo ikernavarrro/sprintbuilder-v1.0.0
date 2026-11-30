@@ -8,5 +8,6 @@ public record ComentarioResponseDTO(
     LocalDateTime fechaPublicacion,
     LocalDateTime fechaEdicion,
     Long idUsuarioAutor,
+    String nombreUsuarioAutor,
     Long idTarea
 ) {}
