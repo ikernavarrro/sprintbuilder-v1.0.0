@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: page('Notificaciones', ~{::content})}">
+
+<th:block th:fragment="content" th:ref="content">
+
+    <!-- ───── Alerts ───── -->
+    <th:block th:replace="~{fragments/layout :: alerts}"></th:block>
+
+    <!-- ───── Header ───── -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+            <h1 class="fs-4 fw-semibold mb-1 d-flex align-items-center gap-2">
+                <i class="bi bi-bell text-primary"></i>
+                Notificaciones
+            </h1>
+            <p class="text-secondary small mb-0">
+                <span th:if="${notificacionesNoLeidas != null and notificacionesNoLeidas > 0}">
+                    <span class="fw-semibold" style="color: var(--sb-primary);" th:text="${notificacionesNoLeidas}">0</span>
+                    pendiente(s) de lectura
+                </span>
+                <span th:if="${notificacionesNoLeidas == null or notificacionesNoLeidas == 0}">
+                    Estás al día
+                </span>
+            </p>
+        </div>
+        <form th:action="@{/notificaciones/leer-todas}" method="post" class="d-inline m-0"
+              th:if="${notificacionesNoLeidas != null and notificacionesNoLeidas > 0}">
+            <button type="submit" class="btn btn-apple-secondary btn-sm d-inline-flex align-items-center gap-1">
+                <i class="bi bi-check2-all"></i>
+                <span>Marcar todas como leídas</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- ───── Filter Pills ───── -->
+    <div class="d-flex flex-wrap gap-2 mb-4 pb-3 border-bottom" style="border-color: var(--sb-border) !important;">
+        <!-- All -->
+        <a th:href="@{/notificaciones}"
+           class="sb-filter-pill"
+           th:classappend="${filtroSoloNoLeidas == null and filtroTipo == null ? 'active' : ''}">
+            Todas
+        </a>
+        <!-- Unread only -->
+        <a th:href="@{/notificaciones(soloNoLeidas=true)}"
+           class="sb-filter-pill"
+           th:classappend="${filtroSoloNoLeidas != null and filtroSoloNoLeidas ? 'active' : ''}">
+            <i class="bi bi-circle-fill me-1" style="font-size: 0.5rem; color: var(--sb-primary);"></i>
+            No leídas
+        </a>
+        <!-- Per type -->
+        <a th:each="t : ${tiposNotificacion}"
+           th:href="@{/notificaciones(tipo=${t})}"
+           class="sb-filter-pill"
+           th:classappend="${filtroTipo != null and filtroTipo == t ? 'active' : ''}"
+           th:text="${t}">TIPO</a>
+    </div>
+
+    <!-- ───── Notifications List ───── -->
+    <div th:if="${#lists.isEmpty(notificaciones)}" class="text-center py-5">
+        <div class="sb-focus-icon-wrap mb-3" style="background-color: var(--sb-surface-subtle);">
+            <i class="bi bi-bell-slash" style="color: var(--sb-text-secondary);"></i>
+        </div>
+        <p class="text-secondary mb-1 fw-medium">No hay notificaciones</p>
+        <p class="text-secondary small mb-0">Las nuevas notificaciones aparecerán aquí.</p>
+    </div>
+
+    <div th:if="${!#lists.isEmpty(notificaciones)}" class="d-flex flex-column gap-2">
+        <div th:each="n : ${notificaciones}"
+             class="sb-notif-item sb-card p-3 d-flex align-items-start gap-3"
+             th:classappend="${!n.leido ? 'sb-notif-unread' : ''}">
+
+            <!-- Unread dot -->
+            <div class="flex-shrink-0 pt-1" style="width: 10px;">
+                <span th:if="${!n.leido}" class="sb-notif-dot"></span>
+            </div>
+
+            <!-- Icon by type -->
+            <div class="sb-notif-type-icon flex-shrink-0">
+                <i class="bi"
+                   th:classappend="${
+                       n.tipo.toString() == 'TAREA_ASIGNADA'      ? 'bi-clipboard-check' :
+                       n.tipo.toString() == 'COMENTARIO'          ? 'bi-chat-square-text' :
+                       n.tipo.toString() == 'MENCION'             ? 'bi-at' :
+                       n.tipo.toString() == 'FECHA_LIMITE'        ? 'bi-calendar-event' :
+                       n.tipo.toString() == 'CAMBIO_ESTADO'       ? 'bi-arrow-left-right' :
+                       n.tipo.toString() == 'INVITACION_EQUIPO'   ? 'bi-people' :
+                       'bi-bell'
+                   }"></i>
+            </div>
+
+            <!-- Content -->
+            <div class="flex-grow-1" style="min-width: 0;">
+                <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                    <span class="sb-badge sb-notif-type-badge" th:text="${n.tipo}">TIPO</span>
+                    <span class="text-secondary" style="font-size: 0.78rem;"
+                          th:text="${#temporals.format(n.fechaNotificacion, 'dd MMM yyyy, HH:mm')}">fecha</span>
+                </div>
+                <p class="mb-0 small text-break" th:text="${n.mensaje}">Mensaje de la notificación</p>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex-shrink-0 d-flex gap-1 align-items-center">
+                <form th:if="${!n.leido}"
+                      th:action="@{/notificaciones/{id}/leer(id=${n.id})}" method="post" class="d-inline m-0">
+                    <button type="submit" class="btn btn-apple-ghost btn-sm px-2" title="Marcar como leída">
+                        <i class="bi bi-check2" style="color: var(--sb-primary);"></i>
+                    </button>
+                </form>
+                <form th:action="@{/notificaciones/{id}/eliminar(id=${n.id})}" method="post" class="d-inline m-0"
+                      data-confirm="¿Eliminar esta notificación?">
+                    <button type="submit" class="btn btn-apple-ghost btn-sm px-2" title="Eliminar">
+                        <i class="bi bi-trash3" style="font-size: 0.8rem; color: var(--sb-danger);"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+</th:block>
+</html>
