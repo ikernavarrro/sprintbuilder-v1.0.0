@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.sprintbuilder.dto.MensajeRequestDTO;
+import com.sprintbuilder.security.AutorizacionService;
 import com.sprintbuilder.security.SprintBuilderUserDetails;
 import com.sprintbuilder.service.EquipoService;
 import com.sprintbuilder.service.MensajeService;
@@ -23,14 +24,17 @@ public class MensajeController {
     private final MensajeService mensajeService;
     private final EquipoService equipoService;
     private final NotificacionService notificacionService;
-
+    private final AutorizacionService autorizacionService;
+    
     public MensajeController(
             MensajeService mensajeService,
             EquipoService equipoService,
-            NotificacionService notificacionService) {
+            NotificacionService notificacionService,
+            AutorizacionService autorizacionService) {
         this.mensajeService = mensajeService;
         this.equipoService = equipoService;
         this.notificacionService = notificacionService;
+        this.autorizacionService = autorizacionService;
     }
 
     @GetMapping
@@ -39,6 +43,7 @@ public class MensajeController {
             @AuthenticationPrincipal SprintBuilderUserDetails userDetails,
             Model model) {
         Long idUsuario = userDetails.getId();
+        autorizacionService.validarAccesoEquipo(idEquipo, idUsuario);
         model.addAttribute("equipo", equipoService.obtenerPorId(idEquipo));
         model.addAttribute("mensajes", mensajeService.listarPorEquipoAsc(idEquipo));
         model.addAttribute("notificacionesNoLeidas", notificacionService.contarNoLeidas(idUsuario));

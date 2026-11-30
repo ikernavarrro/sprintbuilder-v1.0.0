@@ -16,6 +16,7 @@ import com.sprintbuilder.domain.enums.Prioridad;
 import com.sprintbuilder.dto.ComentarioRequestDTO;
 import com.sprintbuilder.dto.TareaRequestDTO;
 import com.sprintbuilder.dto.TareaResponseDTO;
+import com.sprintbuilder.security.AutorizacionService;
 import com.sprintbuilder.security.SprintBuilderUserDetails;
 import com.sprintbuilder.service.ComentarioService;
 import com.sprintbuilder.service.FaseService;
@@ -32,16 +33,19 @@ public class TareaController {
     private final ComentarioService comentarioService;
     private final FaseService faseService;
     private final NotificacionService notificacionService;
+    private final AutorizacionService autorizacionService;
 
     public TareaController(
             TareaService tareaService,
             ComentarioService comentarioService,
             FaseService faseService,
-            NotificacionService notificacionService) {
+            NotificacionService notificacionService,
+            AutorizacionService autorizacionService) {
         this.tareaService = tareaService;
         this.comentarioService = comentarioService;
         this.faseService = faseService;
         this.notificacionService = notificacionService;
+        this.autorizacionService = autorizacionService;
     }
 
     @GetMapping("/{id}")
@@ -52,7 +56,8 @@ public class TareaController {
             Model model) {
         Long idUsuario = userDetails.getId();
         TareaResponseDTO tarea = tareaService.obtenerPorId(id);
-
+        autorizacionService.validarAccesoTarea(id, idUsuario);
+        
         model.addAttribute("tarea", tarea);
         model.addAttribute("idTablero", idTablero);
         model.addAttribute("subtareas", tareaService.listarSubtareas(id));
@@ -69,7 +74,9 @@ public class TareaController {
             @Valid @ModelAttribute TareaRequestDTO dto,
             BindingResult bindingResult,
             @RequestParam Long idTablero,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails) {
+    	autorizacionService.validarAccesoTablero(idTablero, userDetails.getId());
         if (bindingResult.hasErrors()) {
             redirectAttributes.addFlashAttribute("mensajeError", "Revisa los campos obligatorios de la tarea.");
             return "redirect:/tableros/" + idTablero;
@@ -85,7 +92,9 @@ public class TareaController {
             @Valid @ModelAttribute TareaRequestDTO dto,
             BindingResult bindingResult,
             @RequestParam(required = false) Long idTablero,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails) {
+    	autorizacionService.validarAccesoTarea(id, userDetails.getId());
         if (bindingResult.hasErrors()) {
             redirectAttributes.addFlashAttribute("mensajeError", "Datos de la tarea no válidos.");
             return "redirect:/tareas/" + id + (idTablero != null ? "?idTablero=" + idTablero : "");
@@ -101,7 +110,9 @@ public class TareaController {
             @RequestParam Long idNuevaFase,
             @RequestParam(required = false) Integer nuevoOrden,
             @RequestParam Long idTablero,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails) {
+    	autorizacionService.validarAccesoTarea(id, userDetails.getId());
         tareaService.moverAFase(id, idNuevaFase, nuevoOrden);
         redirectAttributes.addFlashAttribute("mensajeExito", "Tarea movida de columna.");
         return "redirect:/tableros/" + idTablero;
@@ -111,7 +122,9 @@ public class TareaController {
     public String completarTarea(
             @PathVariable Long id,
             @RequestParam(required = false) Long idTablero,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails) {
+    	autorizacionService.validarAccesoTarea(id, userDetails.getId());
         tareaService.completarTarea(id);
         redirectAttributes.addFlashAttribute("mensajeExito", "Tarea marcada como completada.");
         return idTablero != null ? "redirect:/tableros/" + idTablero : "redirect:/tareas/" + id;
@@ -121,7 +134,9 @@ public class TareaController {
     public String reabrirTarea(
             @PathVariable Long id,
             @RequestParam(required = false) Long idTablero,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails) {
+    	autorizacionService.validarAccesoTarea(id, userDetails.getId());
         tareaService.reabrirTarea(id);
         redirectAttributes.addFlashAttribute("mensajeExito", "Tarea reabierta.");
         return idTablero != null ? "redirect:/tableros/" + idTablero : "redirect:/tareas/" + id;
@@ -131,7 +146,9 @@ public class TareaController {
     public String eliminarTarea(
             @PathVariable Long id,
             @RequestParam Long idTablero,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails) {
+    	autorizacionService.validarAccesoTarea(id, userDetails.getId());
         tareaService.eliminar(id);
         redirectAttributes.addFlashAttribute("mensajeExito", "Tarea eliminada.");
         return "redirect:/tableros/" + idTablero;

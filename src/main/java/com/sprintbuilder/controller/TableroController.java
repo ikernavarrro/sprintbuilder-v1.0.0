@@ -21,6 +21,7 @@ import com.sprintbuilder.dto.TableroGrupoRequestDTO;
 import com.sprintbuilder.dto.TableroRequestDTO;
 import com.sprintbuilder.dto.TableroResponseDTO;
 import com.sprintbuilder.dto.TablerosFasesRequestDTO;
+import com.sprintbuilder.security.AutorizacionService;
 import com.sprintbuilder.security.SprintBuilderUserDetails;
 import com.sprintbuilder.service.EquipoService;
 import com.sprintbuilder.service.FaseService;
@@ -47,7 +48,8 @@ public class TableroController {
     private final TareaService tareaService;
     private final UsuarioEquipoService usuarioEquipoService;
     private final NotificacionService notificacionService;
-
+    private final AutorizacionService autorizacionService;
+    
     public TableroController(
             TableroService tableroService,
             EquipoService equipoService,
@@ -57,7 +59,8 @@ public class TableroController {
             FaseService faseService,
             TareaService tareaService,
             UsuarioEquipoService usuarioEquipoService,
-            NotificacionService notificacionService) {
+            NotificacionService notificacionService,
+            AutorizacionService autorizacionService) {
         this.tableroService = tableroService;
         this.equipoService = equipoService;
         this.tablerosFasesService = tablerosFasesService;
@@ -67,6 +70,7 @@ public class TableroController {
         this.tareaService = tareaService;
         this.usuarioEquipoService = usuarioEquipoService;
         this.notificacionService = notificacionService;
+        this.autorizacionService = autorizacionService;
     }
 
     @GetMapping("/{id}")
@@ -76,7 +80,8 @@ public class TableroController {
             Model model) {
         Long idUsuario = userDetails.getId();
         TableroResponseDTO tablero = tableroService.obtenerPorId(id);
-
+        autorizacionService.validarAccesoTablero(id, idUsuario);
+        
         model.addAttribute("tablero", tablero);
         model.addAttribute("equipo", equipoService.obtenerPorId(tablero.idEquipo()));
         model.addAttribute("columnas", tablerosFasesService.listarPorTablero(id));
@@ -162,7 +167,9 @@ public class TableroController {
             @PathVariable Long id,
             @RequestParam String nombre,
             @RequestParam(required = false) String descripcion,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails) {
+    	autorizacionService.validarGestionTablero(id, userDetails.getId());
         var grupoCreado = grupoTareaService.crear(new GrupoTareaRequestDTO(nombre, descripcion));
         tableroGrupoService.asociarGrupoATablero(new TableroGrupoRequestDTO(id, grupoCreado.id(), null));
         redirectAttributes.addFlashAttribute("mensajeExito", "Grupo '" + grupoCreado.nombre() + "' añadido al tablero.");
@@ -173,7 +180,9 @@ public class TableroController {
     public String desvincularGrupo(
             @PathVariable Long id,
             @PathVariable Long idGrupo,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails) {
+    	autorizacionService.validarGestionTablero(id, userDetails.getId());
         tableroGrupoService.desvincularGrupo(id, idGrupo);
         redirectAttributes.addFlashAttribute("mensajeExito", "Grupo desvinculado del tablero.");
         return "redirect:/tableros/" + id;
@@ -183,7 +192,9 @@ public class TableroController {
     public String reordenarGrupos(
             @PathVariable Long id,
             @RequestParam("idsGrupo") List<Long> idsGrupo,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails) {
+    	autorizacionService.validarGestionTablero(id, userDetails.getId());
         tableroGrupoService.reordenarGrupos(id, idsGrupo);
         redirectAttributes.addFlashAttribute("mensajeExito", "Orden de grupos actualizado.");
         return "redirect:/tableros/" + id;
@@ -194,7 +205,9 @@ public class TableroController {
             @PathVariable Long id,
             @RequestParam Long idFase,
             @RequestParam(required = false) Integer limiteWip,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails) {
+    	autorizacionService.validarGestionTablero(id, userDetails.getId());
         tablerosFasesService.agregarFaseATablero(new TablerosFasesRequestDTO(id, idFase, limiteWip, null));
         redirectAttributes.addFlashAttribute("mensajeExito", "Columna añadida al tablero.");
         return "redirect:/tableros/" + id;
@@ -205,7 +218,9 @@ public class TableroController {
             @PathVariable Long id,
             @PathVariable Long idTableroFase,
             @RequestParam(required = false) Integer limiteWip,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails) {
+    	autorizacionService.validarGestionTablero(id, userDetails.getId());
         tablerosFasesService.actualizarLimiteWip(idTableroFase, limiteWip);
         redirectAttributes.addFlashAttribute("mensajeExito", "Límite WIP actualizado.");
         return "redirect:/tableros/" + id;
@@ -215,7 +230,9 @@ public class TableroController {
     public String quitarFaseDeTablero(
             @PathVariable Long id,
             @PathVariable Long idFase,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @AuthenticationPrincipal SprintBuilderUserDetails userDetails) {
+    	autorizacionService.validarGestionTablero(id, userDetails.getId());
         tablerosFasesService.quitarFaseDeTablero(id, idFase);
         redirectAttributes.addFlashAttribute("mensajeExito", "Columna eliminada del tablero.");
         return "redirect:/tableros/" + id;

@@ -17,6 +17,7 @@ import com.sprintbuilder.domain.enums.RolEquipo;
 import com.sprintbuilder.dto.EquipoRequestDTO;
 import com.sprintbuilder.dto.EquipoResponseDTO;
 import com.sprintbuilder.dto.UsuarioEquipoRequestDTO;
+import com.sprintbuilder.security.AutorizacionService;
 import com.sprintbuilder.security.SprintBuilderUserDetails;
 import com.sprintbuilder.service.EquipoService;
 import com.sprintbuilder.service.NotificacionService;
@@ -35,18 +36,21 @@ public class EquipoController {
     private final UsuarioService usuarioService;
     private final TableroService tableroService;
     private final NotificacionService notificacionService;
+    private final AutorizacionService autorizacionService;
 
     public EquipoController(
             EquipoService equipoService,
             UsuarioEquipoService usuarioEquipoService,
             UsuarioService usuarioService,
             TableroService tableroService,
-            NotificacionService notificacionService) {
+            NotificacionService notificacionService,
+            AutorizacionService autorizacionService) {
         this.equipoService = equipoService;
         this.usuarioEquipoService = usuarioEquipoService;
         this.usuarioService = usuarioService;
         this.tableroService = tableroService;
         this.notificacionService = notificacionService;
+        this.autorizacionService = autorizacionService;
     }
 
     @GetMapping
@@ -98,7 +102,7 @@ public class EquipoController {
             Model model) {
         Long idUsuario = userDetails.getId();
         EquipoResponseDTO equipo = equipoService.obtenerPorId(id);
-
+        autorizacionService.validarAccesoEquipo(id, idUsuario);
         model.addAttribute("equipo", equipo);
         model.addAttribute("miembros", usuarioEquipoService.listarMiembrosPorEquipo(id));
         model.addAttribute("tableros", tableroService.listarPorEquipo(id));
