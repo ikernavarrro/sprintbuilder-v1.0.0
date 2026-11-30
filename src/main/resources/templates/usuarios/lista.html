@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: page('Gestión de Usuarios', ~{::contenido})}">
+<head></head>
+<body>
+<div th:fragment="contenido">
+
+    <div class="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2 mb-4">
+        <div>
+            <h1 class="h4 fw-semibold mb-1">Gestión de Usuarios</h1>
+            <p class="small text-secondary mb-0">Administración de cuentas registradas, roles y estado de acceso</p>
+        </div>
+        <span class="sb-badge badge-estado-CERRADO">
+            <i class="bi bi-people"></i>
+            <span th:text="${(usuarios != null ? #lists.size(usuarios) : 0) + ' usuarios'}">0 usuarios</span>
+        </span>
+    </div>
+
+    <div th:if="${usuarios == null or #lists.isEmpty(usuarios)}" class="sb-card p-5 text-center">
+        <i class="bi bi-people fs-2 text-secondary d-block mb-2"></i>
+        <p class="fw-medium mb-1">No hay usuarios registrados</p>
+        <p class="small text-secondary mb-0">Cuando existan cuentas en el sistema aparecerán listadas aquí.</p>
+    </div>
+
+    <div th:if="${usuarios != null and !#lists.isEmpty(usuarios)}" class="sb-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead style="background-color: var(--sb-surface-subtle);">
+                    <tr>
+                        <th scope="col" class="ps-4 py-3 small text-secondary fw-semibold border-bottom">Usuario</th>
+                        <th scope="col" class="py-3 small text-secondary fw-semibold border-bottom">Email</th>
+                        <th scope="col" class="py-3 small text-secondary fw-semibold border-bottom">Proveedor</th>
+                        <th scope="col" class="py-3 small text-secondary fw-semibold border-bottom">Rol Sistema</th>
+                        <th scope="col" class="py-3 small text-secondary fw-semibold border-bottom">Estado</th>
+                        <th scope="col" class="pe-4 py-3 small text-secondary fw-semibold border-bottom text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="u : ${usuarios}">
+                        <td class="ps-4 py-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <img th:if="${u.avatarUrl != null and !#strings.isEmpty(u.avatarUrl)}"
+                                     th:src="${u.avatarUrl}"
+                                     th:alt="${u.nombre}"
+                                     class="rounded-circle object-fit-cover border flex-shrink-0"
+                                     style="width: 34px; height: 34px;"/>
+                                <span th:if="${u.avatarUrl == null or #strings.isEmpty(u.avatarUrl)}"
+                                      class="sb-avatar"
+                                      style="width: 34px; height: 34px;"
+                                      th:text="${#strings.toUpperCase(#strings.substring(u.nombre, 0, 1))}">U</span>
+                                <span class="fw-medium text-dark"
+                                      th:text="${u.nombre + (u.apellidos != null and !#strings.isEmpty(u.apellidos) ? ' ' + u.apellidos : '')}">
+                                    Nombre Apellidos
+                                </span>
+                            </div>
+                        </td>
+                        <td class="py-3 small text-secondary" th:text="${u.email}">usuario@ejemplo.com</td>
+                        <td class="py-3">
+                            <span class="sb-badge"
+                                  th:classappend="${u.proveedor.name() == 'GOOGLE' ? 'badge-prioridad-BAJA' : (u.proveedor.name() == 'AMBOS' ? 'badge-estado-ARCHIVADO' : 'badge-estado-ACTIVO')}"
+                                  th:text="${u.proveedor}">LOCAL</span>
+                        </td>
+                        <td class="py-3">
+                            <span class="sb-badge"
+                                  th:classappend="${u.rolSistema.name() == 'ADMIN' ? 'badge-prioridad-ALTA' : 'badge-estado-CERRADO'}"
+                                  th:text="${u.rolSistema}">USUARIO</span>
+                        </td>
+                        <td class="py-3">
+                            <span th:if="${u.activo}" class="sb-badge badge-estado-ACTIVO">
+                                <i class="bi bi-check-circle-fill"></i>
+                                <span>Activo</span>
+                            </span>
+                            <span th:if="${!u.activo}" class="sb-badge badge-estado-INACTIVO">
+                                <i class="bi bi-slash-circle"></i>
+                                <span>Inactivo</span>
+                            </span>
+                        </td>
+                        <td class="pe-4 py-3 text-end">
+                            <form th:if="${u.activo}"
+                                  th:action="@{/usuarios/{id}/desactivar(id=${u.id})}"
+                                  method="post"
+                                  class="d-inline"
+                                  th:attr="data-confirm=${'¿Desactivar la cuenta de ' + u.nombre + '?'}"
+                                  data-confirm-variant="danger">
+                                <button type="submit"
+                                        class="btn btn-apple-danger btn-sm d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-person-slash"></i>
+                                    <span>Desactivar</span>
+                                </button>
+                            </form>
+
+                            <form th:if="${!u.activo}"
+                                  th:action="@{/usuarios/{id}/reactivar(id=${u.id})}"
+                                  method="post"
+                                  class="d-inline">
+                                <button type="submit"
+                                        class="btn btn-apple-primary btn-sm d-inline-flex align-items-center gap-1">
+                                    <i class="bi bi-person-check"></i>
+                                    <span>Reactivar</span>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+</body>
+</html>

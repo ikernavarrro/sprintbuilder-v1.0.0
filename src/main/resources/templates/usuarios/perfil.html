@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: page('Mi Perfil', ~{::contenido})}">
+<head></head>
+<body>
+<div th:fragment="contenido">
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+        <div>
+            <h1 class="h4 fw-semibold mb-1">Mi Perfil</h1>
+            <p class="small text-secondary mb-0">Gestiona tu información personal y preferencias de acceso</p>
+        </div>
+        <a th:href="@{/}" class="btn btn-apple-secondary btn-sm d-inline-flex align-items-center gap-1">
+            <i class="bi bi-arrow-left"></i>
+            <span>Volver al Dashboard</span>
+        </a>
+    </div>
+
+    <div class="row g-4">
+        <!-- Tarjeta de resumen -->
+        <div class="col-12 col-lg-4">
+            <div class="sb-card p-4 text-center">
+                <div class="d-flex justify-content-center mb-3">
+                    <img th:if="${usuario.avatarUrl != null and !#strings.isEmpty(usuario.avatarUrl)}"
+                         th:src="${usuario.avatarUrl}"
+                         alt="Avatar de perfil"
+                         class="rounded-circle object-fit-cover border"
+                         style="width: 88px; height: 88px;"/>
+                    <span th:if="${usuario.avatarUrl == null or #strings.isEmpty(usuario.avatarUrl)}"
+                          class="sb-avatar fs-2"
+                          style="width: 88px; height: 88px;"
+                          th:text="${#strings.toUpperCase(#strings.substring(usuario.nombre, 0, 1)) + (usuario.apellidos != null and !#strings.isEmpty(usuario.apellidos) ? #strings.toUpperCase(#strings.substring(usuario.apellidos, 0, 1)) : '')}">US</span>
+                </div>
+
+                <h2 class="h5 fw-semibold mb-1"
+                    th:text="${usuario.nombre + (usuario.apellidos != null and !#strings.isEmpty(usuario.apellidos) ? ' ' + usuario.apellidos : '')}">
+                    Nombre Apellidos
+                </h2>
+                <p class="small text-secondary mb-3 text-break" th:text="${usuario.email}">usuario@ejemplo.com</p>
+
+                <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+                    <span class="sb-badge"
+                          th:classappend="${usuario.proveedor.name() == 'GOOGLE' ? 'badge-prioridad-BAJA' : (usuario.proveedor.name() == 'AMBOS' ? 'badge-estado-ARCHIVADO' : 'badge-estado-ACTIVO')}"
+                          th:text="${usuario.proveedor}">LOCAL</span>
+                    <span class="sb-badge badge-estado-CERRADO"
+                          th:text="${usuario.rolSistema}">USUARIO</span>
+                </div>
+
+                <div class="pt-3 sb-divider text-start d-flex flex-column gap-2 small">
+                    <div class="d-flex justify-content-between gap-2">
+                        <span class="text-secondary">Proveedor</span>
+                        <span class="fw-medium text-dark" th:text="${usuario.proveedor}">LOCAL</span>
+                    </div>
+                    <div class="d-flex justify-content-between gap-2">
+                        <span class="text-secondary">Rol de sistema</span>
+                        <span class="fw-medium text-dark" th:text="${usuario.rolSistema}">USUARIO</span>
+                    </div>
+                    <div class="d-flex justify-content-between gap-2">
+                        <span class="text-secondary">Último acceso</span>
+                        <span class="fw-medium text-dark"
+                              th:text="${usuario.ultimoAcceso != null ? #temporals.format(usuario.ultimoAcceso, 'dd/MM/yyyy HH:mm') : 'Sin registro'}">
+                            01/01/2026 12:00
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Desactivar cuenta -->
+            <div class="sb-card p-4 mt-4">
+                <h3 class="h6 fw-semibold text-danger mb-1">Zona de cuenta</h3>
+                <p class="small text-secondary mb-3">
+                    Si desactivas tu cuenta se cerrará tu sesión y no podrás acceder hasta que un administrador la reactive.
+                </p>
+                <form th:action="@{/usuarios/{id}/desactivar(id=${usuario.id})}"
+                      method="post"
+                      data-confirm="¿Estás seguro de que deseas desactivar tu cuenta? Se cerrará tu sesión actual."
+                      data-confirm-variant="danger">
+                    <button type="submit" class="btn btn-apple-danger btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                        <i class="bi bi-person-x"></i>
+                        <span>Desactivar cuenta</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Formulario de edición de perfil -->
+        <div class="col-12 col-lg-8">
+            <div class="sb-card p-4 p-sm-5">
+                <h2 class="h5 fw-semibold mb-1">Editar datos personales</h2>
+                <p class="small text-secondary mb-4">Actualiza tus datos de contacto o cambia tu contraseña de acceso</p>
+
+                <form id="sbPerfilForm"
+                      th:action="@{/usuarios/perfil}"
+                      th:object="${perfilForm}"
+                      method="post"
+                      class="d-flex flex-column gap-3">
+
+                    <input type="hidden" th:field="*{proveedor}"/>
+                    <input type="hidden" th:field="*{googleId}"/>
+                    <input type="hidden" th:field="*{rolSistema}"/>
+
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            <label for="nombre" class="form-label">
+                                Nombre <span class="text-danger">*</span>
+                            </label>
+                            <input type="text"
+                                   id="nombre"
+                                   th:field="*{nombre}"
+                                   class="form-control"
+                                   th:classappend="${#fields.hasErrors('nombre')} ? 'is-invalid'"
+                                   maxlength="100"
+                                   required/>
+                            <div class="invalid-feedback"
+                                 th:if="${#fields.hasErrors('nombre')}"
+                                 th:errors="*{nombre}">Error en nombre</div>
+                        </div>
+
+                        <div class="col-12 col-sm-6">
+                            <label for="apellidos" class="form-label">Apellidos</label>
+                            <input type="text"
+                                   id="apellidos"
+                                   th:field="*{apellidos}"
+                                   class="form-control"
+                                   th:classappend="${#fields.hasErrors('apellidos')} ? 'is-invalid'"
+                                   maxlength="150"/>
+                            <div class="invalid-feedback"
+                                 th:if="${#fields.hasErrors('apellidos')}"
+                                 th:errors="*{apellidos}">Error en apellidos</div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="email" class="form-label">
+                            Correo electrónico <span class="text-danger">*</span>
+                        </label>
+                        <input type="email"
+                               id="email"
+                               th:field="*{email}"
+                               class="form-control"
+                               th:classappend="${#fields.hasErrors('email')} ? 'is-invalid'"
+                               maxlength="255"
+                               required/>
+                        <div class="invalid-feedback"
+                             th:if="${#fields.hasErrors('email')}"
+                             th:errors="*{email}">Error en email</div>
+                    </div>
+
+                    <div>
+                        <label for="avatarUrl" class="form-label">URL del avatar</label>
+                        <input type="url"
+                               id="avatarUrl"
+                               th:field="*{avatarUrl}"
+                               class="form-control"
+                               th:classappend="${#fields.hasErrors('avatarUrl')} ? 'is-invalid'"
+                               placeholder="https://ejemplo.com/avatar.jpg"
+                               maxlength="500"/>
+                        <div class="invalid-feedback"
+                             th:if="${#fields.hasErrors('avatarUrl')}"
+                             th:errors="*{avatarUrl}">Error en URL del avatar</div>
+                    </div>
+
+                    <div>
+                        <label for="password" class="form-label">Nueva contraseña</label>
+                        <input type="password"
+                               id="password"
+                               th:field="*{password}"
+                               class="form-control"
+                               th:classappend="${#fields.hasErrors('password')} ? 'is-invalid'"
+                               placeholder="••••••••"
+                               autocomplete="new-password"/>
+                        <div class="form-text small text-secondary">
+                            Dejar en blanco para mantener la contraseña actual
+                        </div>
+                        <div class="invalid-feedback"
+                             th:if="${#fields.hasErrors('password')}"
+                             th:errors="*{password}">Error en contraseña</div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-end gap-2 pt-2">
+                        <a th:href="@{/}" class="btn btn-apple-secondary">Cancelar</a>
+                        <button type="submit" class="btn btn-apple-primary d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-check2"></i>
+                            <span>Guardar cambios</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            const form = document.getElementById('sbPerfilForm');
+            const passwordInput = document.getElementById('password');
+            if (form && passwordInput) {
+                form.addEventListener('submit', () => {
+                    if (passwordInput.value.trim() === '') {
+                        passwordInput.disabled = true;
+                    }
+                });
+            }
+        })();
+    </script>
+
+</div>
+</body>
+</html>
