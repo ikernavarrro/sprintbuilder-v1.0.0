@@ -67,62 +67,60 @@ public class TareaService {
         this.tareaMapper = tareaMapper;
     }
 
-    // Obtiene una tarea por su ID
     @Transactional(readOnly = true)
     public TareaResponseDTO obtenerPorId(Long id) {
         return tareaMapper.toResponseDTO(buscarEntidadPorId(id));
     }
 
-    // Lista todas las tareas de un tablero ordenadas por posición
     @Transactional(readOnly = true)
     public List<TareaResponseDTO> listarPorTablero(Long idTablero) {
         return tareaMapper.toResponseDTOList(tareaRepository.findByTableroIdOrderByOrdenAsc(idTablero));
     }
 
-    // Lista las tareas de un grupo de tareas ordenadas por posición
     @Transactional(readOnly = true)
     public List<TareaResponseDTO> listarPorGrupo(Long idGrupoTarea) {
         return tareaMapper.toResponseDTOList(tareaRepository.findByGrupoTareaIdOrderByOrdenAsc(idGrupoTarea));
     }
 
-    // Lista las tareas principales (sin tarea padre) de un grupo
     @Transactional(readOnly = true)
     public List<TareaResponseDTO> listarPrincipalesPorGrupo(Long idGrupoTarea) {
         return tareaMapper.toResponseDTOList(tareaRepository.findByGrupoTareaIdAndTareaPadreIsNullOrderByOrdenAsc(idGrupoTarea));
     }
 
-    // Lista las tareas ubicadas en una celda grupo + fase
     @Transactional(readOnly = true)
     public List<TareaResponseDTO> listarPorGrupoYFase(Long idGrupoTarea, Long idFase) {
         return tareaMapper.toResponseDTOList(tareaRepository.findByGrupoTareaIdAndFaseIdOrderByOrdenAsc(idGrupoTarea, idFase));
     }
 
-    // Lista las subtareas directas de una tarea padre
     @Transactional(readOnly = true)
     public List<TareaResponseDTO> listarSubtareas(Long idTareaPadre) {
         return tareaMapper.toResponseDTOList(tareaRepository.findByTareaPadreIdOrderByOrdenAsc(idTareaPadre));
     }
 
-    // Lista las tareas asignadas a un usuario ordenadas por fecha límite
     @Transactional(readOnly = true)
     public List<TareaResponseDTO> listarPorUsuarioAsignado(Long idUsuarioAsignado) {
         return tareaMapper.toResponseDTOList(tareaRepository.findByUsuarioAsignadoIdOrderByFechaLimiteAsc(idUsuarioAsignado));
     }
 
-    // Crea una tarea aplicando todas las validaciones de tablero, fase, límite WIP, jerarquía y notificaciones
+    // Crea una tarea aplicando validaciones de tablero, fase, límite WIP y regla de subtareas (máx. 1 nivel y misma fase que padre)
     @Transactional
     public TareaResponseDTO crear(TareaRequestDTO dto) {
         GrupoTarea grupo = grupoTareaRepository.findById(dto.idGrupoTarea())
             .orElseThrow(() -> new RecursoNoEncontradoException("Grupo de tareas no encontrado con ID: " + dto.idGrupoTarea()));
-        Fase fase = faseRepository.findById(dto.idFase())
-            .orElseThrow(() -> new RecursoNoEncontradoException("Fase no encontrada con ID: " + dto.idFase()));
 
         List<Tablero> tablerosDelGrupo = obtenerTablerosDelGrupoYValidarAbiertos(grupo.getId());
+        Tarea padre = resolverYValidarTareaPadre(null, dto.idTareaPadre(), grupo.getId());
+
+        // Si es subtarea, hereda obligatoriamente la fase de su tarea padre
+        Fase fase = (padre != null)
+            ? padre.getFase()
+            : faseRepository.findById(dto.idFase())
+                .orElseThrow(() -> new RecursoNoEncontradoException("Fase no encontrada con ID: " + dto.idFase()));
+
         validarFaseDisponibleEnTableros(tablerosDelGrupo, fase);
         validarLimiteWipParaEntrada(tablerosDelGrupo, fase);
 
         Usuario asignado = resolverYValidarAsignado(dto.idUsuarioAsignado(), tablerosDelGrupo);
-        Tarea padre = resolverYValidarTareaPadre(null, dto.idTareaPadre(), grupo.getId());
 
         if (dto.fechaLimite() != null && dto.fechaLimite().isBefore(LocalDateTime.now().minusMinutes(1))) {
             throw new ReglaNegocioException("La fecha límite de la tarea no puede ser anterior a la fecha de creación.");
@@ -153,7 +151,7 @@ public class TareaService {
         return tareaMapper.toResponseDTO(guardada);
     }
 
-    // Actualiza una tarea validando cambio de grupo/fase, límite WIP, jerarquía acíclica y notificaciones
+    // Actualiza una tarea manteniendo sincronizada la fase entre tarea padre y sus subtareas
     @Transactional
     public TareaResponseDTO actualizar(Long id, TareaRequestDTO dto) {
         Tarea tarea = buscarEntidadPorId(id);
@@ -163,24 +161,29 @@ public class TareaService {
         Long idAsignadoAnterior = (tarea.getUsuarioAsignado() != null) ? tarea.getUsuarioAsignado().getId() : null;
         Prioridad prioridadAnterior = tarea.getPrioridad();
 
-        // Validar que el tablero actual no esté cerrado
         obtenerTablerosDelGrupoYValidarAbiertos(idGrupoAnterior);
 
         GrupoTarea nuevoGrupo = grupoTareaRepository.findById(dto.idGrupoTarea())
             .orElseThrow(() -> new RecursoNoEncontradoException("Grupo de tareas no encontrado con ID: " + dto.idGrupoTarea()));
-        Fase nuevaFase = faseRepository.findById(dto.idFase())
-            .orElseThrow(() -> new RecursoNoEncontradoException("Fase no encontrada con ID: " + dto.idFase()));
 
         List<Tablero> tablerosDestino = obtenerTablerosDelGrupoYValidarAbiertos(nuevoGrupo.getId());
+        Tarea nuevoPadre = resolverYValidarTareaPadre(id, dto.idTareaPadre(), nuevoGrupo.getId());
+
+        // Si es subtarea, permanece siempre en la fase de su tarea padre
+        Fase nuevaFase = (nuevoPadre != null)
+            ? nuevoPadre.getFase()
+            : faseRepository.findById(dto.idFase())
+                .orElseThrow(() -> new RecursoNoEncontradoException("Fase no encontrada con ID: " + dto.idFase()));
+
         validarFaseDisponibleEnTableros(tablerosDestino, nuevaFase);
 
-        boolean cambiaDeFaseOGrupo = !idFaseAnterior.equals(nuevaFase.getId()) || !idGrupoAnterior.equals(nuevoGrupo.getId());
+        boolean cambiaDeFase = !idFaseAnterior.equals(nuevaFase.getId());
+        boolean cambiaDeFaseOGrupo = cambiaDeFase || !idGrupoAnterior.equals(nuevoGrupo.getId());
         if (cambiaDeFaseOGrupo) {
             validarLimiteWipParaEntrada(tablerosDestino, nuevaFase);
         }
 
         Usuario nuevoAsignado = resolverYValidarAsignado(dto.idUsuarioAsignado(), tablerosDestino);
-        Tarea nuevoPadre = resolverYValidarTareaPadre(id, dto.idTareaPadre(), nuevoGrupo.getId());
 
         if (dto.fechaLimite() != null && tarea.getFechaCreacion() != null
                 && dto.fechaLimite().isBefore(tarea.getFechaCreacion())) {
@@ -202,8 +205,12 @@ public class TareaService {
             tarea.setOrden(tareaRepository.findMaxOrdenByGrupoTareaIdAndFaseId(nuevoGrupo.getId(), nuevaFase.getId()) + 1);
         }
 
-        actualizarFechaCompletadaPorFase(tarea, nuevaFase, !idFaseAnterior.equals(nuevaFase.getId()));
+        actualizarFechaCompletadaPorFase(tarea, nuevaFase, cambiaDeFase);
         Tarea guardada = tareaRepository.save(tarea);
+
+        if (cambiaDeFase && nuevoPadre == null) {
+            sincronizarFaseSubtareas(guardada, nuevaFase);
+        }
 
         if (nuevoAsignado != null && !nuevoAsignado.getId().equals(idAsignadoAnterior)) {
             notificar(nuevoAsignado, TipoNotificacion.TAREA_ASIGNADA,
@@ -217,11 +224,15 @@ public class TareaService {
         return tareaMapper.toResponseDTO(guardada);
     }
 
-    // Mueve una tarea de columna en el Kanban validando WIP, actualizando orden y gestionando completado automático
+    // Mueve una tarea de columna en el Kanban validando WIP y arrastrando la fase de sus subtareas
     @Transactional
     public TareaResponseDTO moverAFase(Long idTarea, Long idNuevaFase, Integer nuevoOrden) {
         Tarea tarea = buscarEntidadPorId(idTarea);
         List<Tablero> tableros = obtenerTablerosDelGrupoYValidarAbiertos(tarea.getGrupoTarea().getId());
+
+        if (tarea.getTareaPadre() != null && !tarea.getTareaPadre().getFase().getId().equals(idNuevaFase)) {
+            throw new ReglaNegocioException("Una subtarea debe permanecer siempre en la misma fase que su tarea padre.");
+        }
 
         Fase nuevaFase = faseRepository.findById(idNuevaFase)
             .orElseThrow(() -> new RecursoNoEncontradoException("Fase no encontrada con ID: " + idNuevaFase));
@@ -243,6 +254,9 @@ public class TareaService {
         Tarea guardada = tareaRepository.save(tarea);
 
         if (cambiaFase) {
+            if (guardada.getTareaPadre() == null) {
+                sincronizarFaseSubtareas(guardada, nuevaFase);
+            }
             compactarOrdenCelda(tarea.getGrupoTarea().getId(), idFaseAnterior);
             emitirAlertasSiCorresponde(guardada, tableros, nuevaFase, false);
         }
@@ -250,7 +264,6 @@ public class TareaService {
         return tareaMapper.toResponseDTO(guardada);
     }
 
-    // Marca manualmente una tarea como completada
     @Transactional
     public TareaResponseDTO completarTarea(Long idTarea) {
         Tarea tarea = buscarEntidadPorId(idTarea);
@@ -259,7 +272,6 @@ public class TareaService {
         return tareaMapper.toResponseDTO(tareaRepository.save(tarea));
     }
 
-    // Reabre manualmente una tarea completada (fechaCompletada = null)
     @Transactional
     public TareaResponseDTO reabrirTarea(Long idTarea) {
         Tarea tarea = buscarEntidadPorId(idTarea);
@@ -268,7 +280,6 @@ public class TareaService {
         return tareaMapper.toResponseDTO(tareaRepository.save(tarea));
     }
 
-    // Elimina una tarea (y sus subtareas/comentarios por cascada) compactando el orden en su celda
     @Transactional
     public void eliminar(Long idTarea) {
         Tarea tarea = buscarEntidadPorId(idTarea);
@@ -280,6 +291,17 @@ public class TareaService {
         tareaRepository.delete(tarea);
         tareaRepository.flush();
         compactarOrdenCelda(idGrupo, idFase);
+    }
+
+    private void sincronizarFaseSubtareas(Tarea padre, Fase nuevaFase) {
+        List<Tarea> subtareas = tareaRepository.findByTareaPadreIdOrderByOrdenAsc(padre.getId());
+        for (Tarea sub : subtareas) {
+            if (!sub.getFase().getId().equals(nuevaFase.getId())) {
+                sub.setFase(nuevaFase);
+                actualizarFechaCompletadaPorFase(sub, nuevaFase, true);
+                tareaRepository.save(sub);
+            }
+        }
     }
 
     private Tarea buscarEntidadPorId(Long id) {
@@ -308,7 +330,6 @@ public class TareaService {
         }
     }
 
-    // Bloquea estrictamente la operación si se supera el límite WIP de la fase en alguno de los tableros
     private void validarLimiteWipParaEntrada(List<Tablero> tableros, Fase fase) {
         for (Tablero tablero : tableros) {
             TablerosFases tf = tablerosFasesRepository.findByTableroIdAndFaseId(tablero.getId(), fase.getId())
@@ -343,7 +364,7 @@ public class TareaService {
         return usuario;
     }
 
-    // Valida subtarea multinivel (A -> B -> C...) del mismo grupo, sin autorreferencia ni ciclos
+    // Valida jerarquía de un solo nivel: prohíbe crear subtareas dentro de otra subtarea
     private Tarea resolverYValidarTareaPadre(Long idTareaActual, Long idTareaPadre, Long idGrupoTarea) {
         if (idTareaPadre == null) {
             return null;
@@ -352,17 +373,14 @@ public class TareaService {
             throw new ReglaNegocioException("Una tarea no puede ser subtarea de sí misma.");
         }
         Tarea padre = buscarEntidadPorId(idTareaPadre);
+        if (padre.getTareaPadre() != null) {
+            throw new ReglaNegocioException("No se puede crear una subtarea dentro de otra subtarea.");
+        }
+        if (idTareaActual != null && !tareaRepository.findByTareaPadreIdOrderByOrdenAsc(idTareaActual).isEmpty()) {
+            throw new ReglaNegocioException("Una tarea que ya tiene subtareas no puede convertirse en subtarea.");
+        }
         if (!padre.getGrupoTarea().getId().equals(idGrupoTarea)) {
             throw new ReglaNegocioException("La tarea padre debe pertenecer al mismo grupo de tareas.");
-        }
-        if (idTareaActual != null) {
-            Tarea ancestro = padre.getTareaPadre();
-            while (ancestro != null) {
-                if (ancestro.getId().equals(idTareaActual)) {
-                    throw new ReglaNegocioException("Jerarquía inválida: se ha detectado un ciclo entre tareas y subtareas.");
-                }
-                ancestro = ancestro.getTareaPadre();
-            }
         }
         return padre;
     }

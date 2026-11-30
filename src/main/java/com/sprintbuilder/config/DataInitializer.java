@@ -92,10 +92,15 @@ public class DataInitializer implements CommandLineRunner {
             return;
         }
 
-        // 1. Usuarios precargados (credenciales de desarrollo)
+        // 1. Usuarios precargados (Admin, Profesor/Moderador solo lectura y Alumnos)
         usuarioService.crear(new UsuarioRequestDTO(
             "admin@sprintbuilder.com", null, "Admin1234!", Proveedor.LOCAL,
             "Admin", "Sistema", RolSistema.ADMIN, null
+        ));
+
+        usuarioService.crear(new UsuarioRequestDTO(
+            "profesor@sprintbuilder.com", null, "Profe1234!", Proveedor.LOCAL,
+            "Profesor", "Tutor DAW2", RolSistema.MODERADOR, null
         ));
 
         UsuarioResponseDTO iker = usuarioService.crear(new UsuarioRequestDTO(
@@ -115,7 +120,7 @@ public class DataInitializer implements CommandLineRunner {
             "Diego", "Equipo", RolSistema.USUARIO, null
         ));
 
-        // 2. Equipo inicial (Iker queda registrado automáticamente como GESTOR)
+        // 2. Equipo inicial (Iker queda registrado automáticamente como GESTOR de su equipo)
         EquipoResponseDTO equipo = equipoService.crear(new EquipoRequestDTO(
             "Equipo 2 - SprintBuilder", null, EstadoEquipo.ACTIVO, iker.id()
         ));
