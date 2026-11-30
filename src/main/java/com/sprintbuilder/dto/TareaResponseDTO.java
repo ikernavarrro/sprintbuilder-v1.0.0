@@ -15,7 +15,10 @@ public record TareaResponseDTO(
     LocalDateTime fechaCompletada,
     Integer orden,
     Long idUsuarioAsignado,
+    String nombreUsuarioAsignado,
     Long idGrupoTarea,
+    String nombreGrupoTarea,
     Long idFase,
+    String nombreFase,
     Long idTareaPadre
 ) {}

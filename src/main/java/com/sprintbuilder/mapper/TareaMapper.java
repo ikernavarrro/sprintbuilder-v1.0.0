@@ -17,21 +17,22 @@ public class TareaMapper {
             return null;
         }
 
-        Long idUsuarioAsignado = (entity.getUsuarioAsignado() != null)
-            ? entity.getUsuarioAsignado().getId()
-            : null;
+        Long idUsuarioAsignado = null;
+        String nombreUsuarioAsignado = null;
+        if (entity.getUsuarioAsignado() != null) {
+            idUsuarioAsignado = entity.getUsuarioAsignado().getId();
+            String apellidos = entity.getUsuarioAsignado().getApellidos();
+            nombreUsuarioAsignado = entity.getUsuarioAsignado().getNombre()
+                + (apellidos != null && !apellidos.isBlank() ? " " + apellidos : "");
+        }
 
-        Long idGrupoTarea = (entity.getGrupoTarea() != null)
-            ? entity.getGrupoTarea().getId()
-            : null;
+        Long idGrupoTarea = (entity.getGrupoTarea() != null) ? entity.getGrupoTarea().getId() : null;
+        String nombreGrupoTarea = (entity.getGrupoTarea() != null) ? entity.getGrupoTarea().getNombre() : null;
 
-        Long idFase = (entity.getFase() != null)
-            ? entity.getFase().getId()
-            : null;
+        Long idFase = (entity.getFase() != null) ? entity.getFase().getId() : null;
+        String nombreFase = (entity.getFase() != null) ? entity.getFase().getNombre() : null;
 
-        Long idTareaPadre = (entity.getTareaPadre() != null)
-            ? entity.getTareaPadre().getId()
-            : null;
+        Long idTareaPadre = (entity.getTareaPadre() != null) ? entity.getTareaPadre().getId() : null;
 
         return new TareaResponseDTO(
             entity.getId(),
@@ -44,8 +45,11 @@ public class TareaMapper {
             entity.getFechaCompletada(),
             entity.getOrden(),
             idUsuarioAsignado,
+            nombreUsuarioAsignado,
             idGrupoTarea,
+            nombreGrupoTarea,
             idFase,
+            nombreFase,
             idTareaPadre
         );
     }
