@@ -669,3 +669,277 @@ a:hover {
 .sb-divider {
   border-top: 1px solid var(--sb-border);
 }
+
+/* ==========================================================================
+   Focus Timer (Pomodoro)
+   ========================================================================== */
+
+.sb-focus-card {
+  border: 1px solid rgba(0, 113, 227, 0.12);
+}
+
+.sb-focus-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background-color: rgba(0, 113, 227, 0.1);
+  color: var(--sb-primary);
+  font-size: 1.5rem;
+}
+
+.sb-focus-mode-selector {
+  background-color: var(--sb-surface-subtle);
+  border: 1px solid var(--sb-border);
+}
+
+.sb-focus-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.42rem 1rem;
+  border: none;
+  background: transparent;
+  border-radius: var(--sb-radius-pill);
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--sb-text-secondary);
+  cursor: pointer;
+  transition: all var(--sb-transition);
+}
+
+.sb-focus-mode-btn.active {
+  background-color: var(--sb-surface);
+  color: var(--sb-primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  font-weight: 600;
+}
+
+.sb-focus-mode-btn:hover:not(.active) {
+  color: var(--sb-text);
+}
+
+.sb-focus-timer-display {
+  font-size: clamp(3rem, 10vw, 4.5rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--sb-text);
+  line-height: 1;
+}
+
+.sb-focus-progress-container {
+  height: 6px;
+  background-color: var(--sb-surface-subtle);
+  border-radius: var(--sb-radius-pill);
+  overflow: hidden;
+}
+
+.sb-focus-progress-bar {
+  height: 100%;
+  border-radius: var(--sb-radius-pill);
+  background: linear-gradient(90deg, #0071E3, #2997FF);
+  transition: width 1s linear;
+}
+
+@keyframes focusFlash {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; color: var(--sb-success); }
+}
+
+.sb-focus-complete-flash {
+  animation: focusFlash 0.6s ease 4;
+}
+
+/* ==========================================================================
+   Chat (iMessage / Apple Style)
+   ========================================================================== */
+
+.sb-chat-messages {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.14) transparent;
+}
+
+.sb-chat-messages::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sb-chat-messages::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 0, 0, 0.14);
+  border-radius: var(--sb-radius-pill);
+}
+
+.sb-chat-message-row {
+  display: flex;
+}
+
+.sb-chat-message-row.sb-chat-own {
+  justify-content: flex-end;
+}
+
+.sb-chat-message-row.sb-chat-other {
+  justify-content: flex-start;
+}
+
+.sb-chat-bubble {
+  max-width: 75%;
+  padding: 0.75rem 1rem;
+  border-radius: 18px;
+  position: relative;
+  word-break: break-word;
+}
+
+@media (max-width: 575.98px) {
+  .sb-chat-bubble {
+    max-width: 90%;
+  }
+}
+
+.sb-chat-own .sb-chat-bubble {
+  background: linear-gradient(135deg, #0071E3 0%, #2997FF 100%);
+  color: #FFFFFF;
+  border-bottom-right-radius: 6px;
+}
+
+.sb-chat-own .sb-chat-bubble .sb-chat-meta span,
+.sb-chat-own .sb-chat-bubble .text-secondary {
+  color: rgba(255, 255, 255, 0.72) !important;
+}
+
+.sb-chat-own .sb-chat-bubble .fw-semibold {
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+
+.sb-chat-other .sb-chat-bubble {
+  background-color: var(--sb-surface-subtle);
+  color: var(--sb-text);
+  border-bottom-left-radius: 6px;
+}
+
+.sb-chat-task-tag {
+  display: inline-flex;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--sb-radius-pill);
+  font-size: 0.76rem;
+  font-weight: 500;
+  transition: all var(--sb-transition);
+}
+
+.sb-chat-own .sb-chat-task-tag {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+}
+
+.sb-chat-own .sb-chat-task-tag:hover {
+  background-color: rgba(255, 255, 255, 0.32);
+  color: #FFFFFF;
+}
+
+.sb-chat-other .sb-chat-task-tag {
+  background-color: rgba(0, 113, 227, 0.1);
+  color: var(--sb-primary);
+}
+
+.sb-chat-other .sb-chat-task-tag:hover {
+  background-color: rgba(0, 113, 227, 0.18);
+}
+
+.sb-chat-actions {
+  opacity: 0;
+  transition: opacity var(--sb-transition);
+}
+
+.sb-chat-bubble:hover .sb-chat-actions {
+  opacity: 1;
+}
+
+.sb-chat-own .sb-chat-actions .btn {
+  color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.sb-chat-own .sb-chat-actions .btn:hover {
+  color: #FFFFFF !important;
+}
+
+/* ==========================================================================
+   Notifications
+   ========================================================================== */
+
+.sb-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.38rem 0.95rem;
+  border-radius: var(--sb-radius-pill);
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--sb-text-secondary);
+  background-color: var(--sb-surface-subtle);
+  border: 1px solid transparent;
+  text-decoration: none;
+  transition: all var(--sb-transition);
+}
+
+.sb-filter-pill:hover {
+  color: var(--sb-text);
+  background-color: var(--sb-secondary-bg);
+}
+
+.sb-filter-pill.active {
+  color: var(--sb-primary);
+  background-color: rgba(0, 113, 227, 0.1);
+  border-color: rgba(0, 113, 227, 0.2);
+  font-weight: 600;
+}
+
+.sb-notif-item {
+  transition: background-color var(--sb-transition), border-color var(--sb-transition);
+}
+
+.sb-notif-item:hover {
+  transform: none;
+}
+
+.sb-notif-unread {
+  background-color: rgba(0, 113, 227, 0.03) !important;
+  border-color: rgba(0, 113, 227, 0.12) !important;
+}
+
+.sb-notif-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--sb-primary);
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.16);
+}
+
+.sb-notif-type-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: var(--sb-surface-subtle);
+  color: var(--sb-text-secondary);
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.sb-notif-type-badge {
+  background-color: var(--sb-surface-subtle);
+  color: var(--sb-text-secondary);
+  border: 1px solid var(--sb-border);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* Sticky sidebar for lg+ */
+@media (min-width: 992px) {
+  .position-lg-sticky {
+    position: sticky !important;
+  }
+}
