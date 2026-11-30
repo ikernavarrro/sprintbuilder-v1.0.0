@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${tituloError} ?: (${error} ?: 'Error'))}"></head>
+<body class="sb-body d-flex flex-column min-vh-100">
+
+    <main class="flex-grow-1 d-flex align-items-center justify-content-center p-3 p-md-4">
+        <div class="sb-card sb-error-card text-center">
+            <div class="d-inline-flex align-items-center gap-2 mb-4">
+                <span class="sb-brand-icon">
+                    <i class="bi bi-kanban-fill"></i>
+                </span>
+                <span class="fw-semibold text-dark">SprintBuilder</span>
+            </div>
+
+            <div class="mb-3">
+                <span class="sb-error-icon">
+                    <i class="bi bi-compass"></i>
+                </span>
+            </div>
+
+            <div class="sb-error-code mb-2"
+                 th:text="${codigoError} ?: (${status} ?: '404')">404</div>
+
+            <h1 class="h4 fw-semibold mb-2"
+                th:text="${tituloError} ?: (${error} ?: 'Recurso no encontrado')">Recurso no encontrado</h1>
+
+            <p class="text-secondary mb-4 px-md-2"
+               th:text="${mensajeError} ?: (${message} ?: 'La página o el recurso que buscas no existe o ya no está disponible.')">
+                La página o el recurso que buscas no existe o ya no está disponible.
+            </p>
+
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <a class="btn btn-apple-primary d-inline-flex align-items-center gap-2 px-4 py-2" th:href="@{/}">
+                    <i class="bi bi-arrow-left"></i>
+                    <span>Volver al inicio</span>
+                </a>
+            </div>
+        </div>
+    </main>
+
+    <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
