@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: page('Dashboard', ~{::contenido})}">
+<head></head>
+<body>
+<div th:fragment="contenido">
+
+    <!-- Cabecera de bienvenida personalizada -->
+    <div class="sb-card p-4 mb-4">
+        <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <img th:if="${usuarioActual.avatarUrl != null and !#strings.isEmpty(usuarioActual.avatarUrl)}"
+                     th:src="${usuarioActual.avatarUrl}"
+                     alt="Avatar"
+                     class="rounded-circle object-fit-cover border flex-shrink-0"
+                     style="width: 56px; height: 56px;"/>
+                <span th:if="${usuarioActual.avatarUrl == null or #strings.isEmpty(usuarioActual.avatarUrl)}"
+                      class="sb-avatar fs-5"
+                      style="width: 56px; height: 56px;"
+                      th:text="${#strings.toUpperCase(#strings.substring(usuarioActual.nombre, 0, 1))}">U</span>
+
+                <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <h1 class="h4 fw-semibold mb-0">
+                            Hola, <span th:text="${usuarioActual.nombre}">Usuario</span>
+                        </h1>
+                        <span class="sb-badge"
+                              th:classappend="${usuarioActual.proveedor.name() == 'GOOGLE' ? 'badge-prioridad-BAJA' : (usuarioActual.proveedor.name() == 'AMBOS' ? 'badge-estado-ARCHIVADO' : 'badge-estado-ACTIVO')}"
+                              th:text="${usuarioActual.proveedor}">LOCAL</span>
+                    </div>
+                    <p class="small text-secondary mb-0">
+                        Resumen de tus equipos, tareas asignadas y actividad pendiente.
+                    </p>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <a th:href="@{/usuarios/perfil}" class="btn btn-apple-secondary btn-sm d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-person-gear"></i>
+                    <span>Mi perfil</span>
+                </a>
+                <a th:href="@{/equipos}" class="btn btn-apple-primary btn-sm d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-plus-lg"></i>
+                    <span>Nuevo equipo</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tarjetas resumen KPI -->
+    <div class="row g-4 mb-4">
+        <div class="col-12 col-sm-6 col-lg-4">
+            <a th:href="@{/equipos}" class="text-decoration-none d-block h-100">
+                <div class="sb-card sb-card-interactive p-4 h-100 d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="small text-secondary fw-medium d-block mb-1">Total Equipos</span>
+                        <span class="h2 fw-bold mb-0 text-dark"
+                              th:text="${misEquipos != null ? #lists.size(misEquipos) : 0}">0</span>
+                    </div>
+                    <span class="sb-avatar" style="width: 48px; height: 48px; border-radius: 14px; font-size: 1.3rem;">
+                        <i class="bi bi-people-fill"></i>
+                    </span>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-4">
+            <div class="sb-card p-4 h-100 d-flex align-items-center justify-content-between">
+                <div>
+                    <span class="small text-secondary fw-medium d-block mb-1">Tareas Asignadas</span>
+                    <span class="h2 fw-bold mb-0 text-dark"
+                          th:text="${misTareas != null ? #lists.size(misTareas) : 0}">0</span>
+                </div>
+                <span class="sb-avatar" style="width: 48px; height: 48px; border-radius: 14px; font-size: 1.3rem; background-color: rgba(255, 159, 10, 0.14); color: #9A5B00;">
+                    <i class="bi bi-check2-square"></i>
+                </span>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-12 col-lg-4">
+            <a th:href="@{/notificaciones}" class="text-decoration-none d-block h-100">
+                <div class="sb-card sb-card-interactive p-4 h-100 d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="small text-secondary fw-medium d-block mb-1">Notificaciones Pendientes</span>
+                        <span class="h2 fw-bold mb-0 text-dark"
+                              th:text="${notificacionesNoLeidas != null ? notificacionesNoLeidas : 0}">0</span>
+                    </div>
+                    <span class="sb-avatar" style="width: 48px; height: 48px; border-radius: 14px; font-size: 1.3rem; background-color: rgba(255, 59, 48, 0.12); color: #C91D16;">
+                        <i class="bi bi-bell-fill"></i>
+                    </span>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Sección Mis Equipos -->
+    <div class="mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-semibold mb-0">Mis Equipos</h2>
+                <p class="small text-secondary mb-0">Espacios de trabajo de los que formas parte</p>
+            </div>
+            <a th:href="@{/equipos}" class="btn btn-apple-primary btn-sm d-inline-flex align-items-center gap-1">
+                <span>+ Nuevo equipo</span>
+            </a>
+        </div>
+
+        <div th:if="${misEquipos == null or #lists.isEmpty(misEquipos)}" class="sb-card p-4 text-center">
+            <i class="bi bi-people fs-2 text-secondary d-block mb-2"></i>
+            <p class="fw-medium mb-1">Aún no perteneces a ningún equipo</p>
+            <p class="small text-secondary mb-3">Crea un nuevo equipo para empezar a organizar tableros y sprints.</p>
+            <a th:href="@{/equipos}" class="btn btn-apple-primary btn-sm">+ Nuevo equipo</a>
+        </div>
+
+        <div th:if="${misEquipos != null and !#lists.isEmpty(misEquipos)}" class="row g-3">
+            <div class="col-12 col-sm-6 col-lg-4" th:each="equipo : ${misEquipos}">
+                <a th:href="@{/equipos/{id}(id=${equipo.id})}" class="text-decoration-none d-block h-100">
+                    <div class="sb-card sb-card-interactive p-3 p-sm-4 h-100 d-flex flex-column justify-content-between gap-3">
+                        <div class="d-flex align-items-start justify-content-between gap-2">
+                            <div class="d-flex align-items-center gap-3 min-w-0">
+                                <img th:if="${equipo.logoUrl != null and !#strings.isEmpty(equipo.logoUrl)}"
+                                     th:src="${equipo.logoUrl}"
+                                     th:alt="${equipo.nombre}"
+                                     class="rounded-3 object-fit-cover border flex-shrink-0"
+                                     style="width: 44px; height: 44px;"/>
+                                <span th:if="${equipo.logoUrl == null or #strings.isEmpty(equipo.logoUrl)}"
+                                      class="sb-avatar flex-shrink-0"
+                                      style="width: 44px; height: 44px; border-radius: 12px;"
+                                      th:text="${#strings.toUpperCase(#strings.substring(equipo.nombre, 0, 1))}">E</span>
+                                <div class="min-w-0">
+                                    <h3 class="h6 fw-semibold text-dark text-truncate mb-1" th:text="${equipo.nombre}">Equipo</h3>
+                                    <span class="small text-secondary"
+                                          th:if="${equipo.fechaCreacion != null}"
+                                          th:text="'Creado el ' + ${#temporals.format(equipo.fechaCreacion, 'dd/MM/yyyy')}">Creado</span>
+                                </div>
+                            </div>
+                            <span class="sb-badge flex-shrink-0"
+                                  th:classappend="'badge-estado-' + ${equipo.estado}"
+                                  th:text="${equipo.estado}">ACTIVO</span>
+                        </div>
+                        <div class="d-flex align-items-center justify-content-end small text-primary fw-medium">
+                            <span>Ver equipo</span>
+                            <i class="bi bi-chevron-right ms-1"></i>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sección Mis Tareas Asignadas -->
+    <div>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-semibold mb-0">Mis Tareas Asignadas</h2>
+                <p class="small text-secondary mb-0">Tareas pendientes y en progreso asignadas a tu cuenta</p>
+            </div>
+        </div>
+
+        <div th:if="${misTareas == null or #lists.isEmpty(misTareas)}" class="sb-card p-4 text-center">
+            <i class="bi bi-check2-circle fs-2 text-secondary d-block mb-2"></i>
+            <p class="fw-medium mb-1">No tienes tareas asignadas</p>
+            <p class="small text-secondary mb-0">Cuando te asignen una tarea en algún tablero aparecerá aquí.</p>
+        </div>
+
+        <div th:if="${misTareas != null and !#lists.isEmpty(misTareas)}" class="sb-card overflow-hidden">
+            <div class="list-group list-group-flush">
+                <a th:each="tarea : ${misTareas}"
+                   th:href="@{/tareas/{id}(id=${tarea.id})}"
+                   class="list-group-item list-group-item-action p-3 p-sm-4 border-bottom d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3"
+                   style="border-color: var(--sb-border) !important;">
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <span class="sb-badge"
+                                  th:classappend="'badge-prioridad-' + ${tarea.prioridad}"
+                                  th:text="${tarea.prioridad}">MEDIA</span>
+                            <span class="sb-badge badge-estado-CERRADO"
+                                  th:if="${tarea.nombreFase != null}"
+                                  th:text="${tarea.nombreFase}">Pendiente</span>
+                            <span class="sb-badge badge-estado-ACTIVO"
+                                  th:if="${tarea.fechaCompletada != null}">
+                                <i class="bi bi-check-circle-fill"></i>
+                                <span>Completada</span>
+                            </span>
+                        </div>
+
+                        <h3 class="h6 fw-semibold text-dark mb-1"
+                            th:classappend="${tarea.fechaCompletada != null} ? 'text-decoration-line-through text-secondary'"
+                            th:text="${tarea.nombre}">Nombre de la tarea</h3>
+
+                        <div class="d-flex flex-wrap align-items-center gap-3 small text-secondary">
+                            <span th:if="${tarea.nombreGrupoTarea != null}" class="d-inline-flex align-items-center gap-1">
+                                <i class="bi bi-folder2"></i>
+                                <span th:text="${tarea.nombreGrupoTarea}">Grupo</span>
+                            </span>
+                            <span class="d-inline-flex align-items-center gap-1">
+                                <i class="bi bi-calendar-event"></i>
+                                <span th:if="${tarea.fechaLimite != null}"
+                                      th:text="${#temporals.format(tarea.fechaLimite, 'dd/MM/yyyy HH:mm')}">01/01/2026 12:00</span>
+                                <span th:if="${tarea.fechaLimite == null}">Sin fecha límite</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-1 small text-primary fw-medium flex-shrink-0">
+                        <span>Abrir detalle</span>
+                        <i class="bi bi-chevron-right"></i>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+</div>
+</body>
+</html>
