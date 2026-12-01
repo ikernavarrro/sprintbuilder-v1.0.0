@@ -414,10 +414,20 @@
                     </div>
                 </div>
 
-                <!-- CTA Nueva Tarea -->
-                <div class="sb-header-cta"
-                     th:if="${tableroActivo != null and tableroActivo.estado.name() == 'ACTIVO' and gruposDetalle != null and !#lists.isEmpty(gruposDetalle) and fases != null and !#lists.isEmpty(fases)}">
+                <!-- CTA Analítica + Nueva Tarea -->
+                <div class="sb-header-cta gap-2" th:if="${tableroActivo != null}">
                     <button type="button"
+                            class="btn btn-bencho-secondary btn-sm px-3 py-2 d-inline-flex align-items-center gap-1"
+                            data-bs-toggle="modal"
+                            data-bs-target="#sbEstadisticasModal"
+                            data-magnetic
+                            title="Ver gráficos y métricas detalladas del tablero">
+                        <i class="bi bi-bar-chart-line-fill text-primary"></i>
+                        <span>Analítica</span>
+                    </button>
+
+                    <button th:if="${tableroActivo.estado.name() == 'ACTIVO' and gruposDetalle != null and !#lists.isEmpty(gruposDetalle) and fases != null and !#lists.isEmpty(fases)}"
+                            type="button"
                             class="btn btn-bencho-primary btn-sm px-3 py-2 d-inline-flex align-items-center gap-1"
                             data-bs-toggle="modal"
                             data-bs-target="#sbNuevaTareaModal"
@@ -680,6 +690,7 @@
                                       data-tarea-url=@{/workspace(equipoId=${equipoActivo.id}, tableroId=${tableroActivo.id}, tareaId=${t.id})},
                                       data-fase-id=${t.idFase},
                                       data-grupo-id=${t.idGrupoTarea},
+                                      data-grupo-nombre=${t.nombreGrupoTarea != null ? t.nombreGrupoTarea : 'Sin grupo'},
                                       data-prioridad=${t.prioridad != null ? t.prioridad : 'MEDIA'},
                                       data-nombre=${t.nombre},
                                       data-responsable=${t.nombreUsuarioAsignado != null ? t.nombreUsuarioAsignado : ''},
@@ -1335,7 +1346,7 @@
                                   th:action="@{/tareas/{id}/reabrir(id=${tareaSeleccionada.id})}" method="post" class="m-0">
                                 <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                                 <input type="hidden" th:if="${tableroActivo != null}" name="idTablero" th:value="${tableroActivo.id}"/>
-                                <button type="submit" class="btn btn-bencho-secondary btn-sm"><i class="bi bi-arrow-counterclockwise me-1"></i>Reabrir</button>
+                                <button type="submit" class="btn btn-bencho-primary btn-sm"><i class="bi bi-arrow-counterclockwise me-1"></i>Reabrir</button>
                             </form>
                             <form th:if="${tableroActivo != null}"
                                   th:action="@{/tareas/{id}/eliminar(id=${tareaSeleccionada.id})}" method="post"
@@ -1350,7 +1361,6 @@
                               class="sb-slab-subtle p-3 needs-validation d-flex flex-column gap-2" novalidate>
                             <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                             <input type="hidden" th:if="${tableroActivo != null}" name="idTablero" th:value="${tableroActivo.id}"/>
-                            <input type="hidden" name="idGrupoTarea" th:value="${tareaSeleccionada.idGrupoTarea}"/>
                             <input type="hidden" th:if="${tareaSeleccionada.idTareaPadre != null}" name="idTareaPadre" th:value="${tareaSeleccionada.idTareaPadre}"/>
 
                             <div>
@@ -1453,8 +1463,9 @@
 
                                 <div th:each="c : ${comentariosSeleccionada}" class="sb-slab p-2 px-3">
                                     <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-                                        <strong class="small" th:text="${c.nombreUsuarioAutor}">Autor</strong>
+                                        <strong th:text="${c.nombreUsuarioAutor}">Autor</strong>
                                         <span class="text-secondary" style="font-size: 0.7rem;" th:text="${#temporals.format(c.fechaPublicacion, 'dd/MM HH:mm')}">12:00</span>
+                                        <em th:if="${c.fechaEdicion != null}" class="ms-1">(editado)</em>
                                     </div>
                                     <p class="small mb-1 text-break" style="white-space: pre-wrap;" th:text="${c.texto}">Comentario</p>
 
@@ -1582,7 +1593,6 @@
                               novalidate>
                             <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
                             <input type="hidden" th:if="${tableroActivo != null}" name="idTablero" th:value="${tableroActivo.id}"/>
-                            <input type="hidden" th:if="${m.idTareaEtiquetada != null}" name="idTareaEtiquetada" th:value="${m.idTareaEtiquetada}"/>
                             <input type="text" name="texto" class="form-control form-control-sm" th:value="${m.texto}" required/>
                             <button type="submit" class="btn btn-bencho-secondary btn-sm py-0">OK</button>
                         </form>
@@ -1689,6 +1699,9 @@
 <div th:replace="~{fragments/layout :: modalPerfil}"></div>
 <div th:replace="~{fragments/layout :: modalConfirmacion}"></div>
 
+<th:block th:if="${tableroActivo != null}">
+    <div th:replace="~{fragments/layout :: modalEstadisticas(${tableroActivo.titulo})}"></div>
+</th:block>
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 </body>
 </html>

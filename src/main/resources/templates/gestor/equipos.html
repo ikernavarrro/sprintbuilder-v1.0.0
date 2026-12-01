@@ -142,14 +142,26 @@
                             </div>
 
                             <div class="col-12 col-md-5">
-                                <div class="d-flex align-items-center justify-content-md-end gap-2" th:if="${tableros != null and !#lists.isEmpty(tableros)}">
-                                    <label for="selectTableroProf" class="small text-secondary mb-0">Tablero</label>
-                                    <select id="selectTableroProf" class="form-select form-select-sm js-auto-navigate" style="max-width: 240px;">
-                                        <option th:each="tb : ${tableros}"
-                                                th:value="@{/equipos/{id}(id=${equipo.id}, tableroId=${tb.id})}"
-                                                th:selected="${tableroSeleccionado != null and tb.id == tableroSeleccionado.id}"
-                                                th:text="${tb.titulo + ' (' + tb.estado + ')'}">Tablero</option>
-                                    </select>
+                                <div class="d-flex flex-wrap align-items-center justify-content-md-end gap-2">
+                                    <div class="d-flex align-items-center gap-2" th:if="${tableros != null and !#lists.isEmpty(tableros)}">
+                                        <label for="selectTableroProf" class="small text-secondary mb-0">Tablero</label>
+                                        <select id="selectTableroProf" class="form-select form-select-sm js-auto-navigate" style="max-width: 220px;">
+                                            <option th:each="tb : ${tableros}"
+                                                    th:value="@{/equipos/{id}(id=${equipo.id}, tableroId=${tb.id})}"
+                                                    th:selected="${tableroSeleccionado != null and tb.id == tableroSeleccionado.id}"
+                                                    th:text="${tb.titulo + ' (' + tb.estado + ')'}">Tablero</option>
+                                        </select>
+                                    </div>
+
+                                    <button th:if="${tableroSeleccionado != null}"
+                                            type="button"
+                                            class="btn btn-bencho-primary btn-sm px-3 d-inline-flex align-items-center gap-1"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#sbEstadisticasModal"
+                                            data-magnetic>
+                                        <i class="bi bi-bar-chart-line-fill"></i>
+                                        <span>Analítica</span>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -207,12 +219,18 @@
                                             th:text="${mapaFases != null and mapaFases.containsKey(col.idFase) ? mapaFases.get(col.idFase) : 'Fase #' + col.idFase}">Fase</h4>
                                         <span th:if="${col.limiteWip != null}" class="sb-pill-badge badge-estado-INACTIVO" th:text="'WIP ' + ${col.limiteWip}">WIP 3</span>
                                     </div>
-                                    <div class="kanban-column-body">
+                                    <div class="kanban-column-body"
+                                         th:attr="data-fase-nombre=${mapaFases != null and mapaFases.containsKey(col.idFase) ? mapaFases.get(col.idFase) : 'Fase'}">
                                         <div th:each="t : ${tareas}"
                                              th:if="${t.idFase == col.idFase}"
                                              class="kanban-card"
                                              style="cursor: default;"
-                                             th:classappend="${t.fechaCompletada != null ? 'kanban-card-completed' : ''}">
+                                             th:classappend="${t.fechaCompletada != null ? 'kanban-card-completed' : ''}"
+                                             th:attr="data-nombre=${t.nombre},
+                                                      data-prioridad=${t.prioridad != null ? t.prioridad : 'MEDIA'},
+                                                      data-grupo-nombre=${t.nombreGrupoTarea != null ? t.nombreGrupoTarea : 'Sin grupo'},
+                                                      data-responsable=${t.nombreUsuarioAsignado != null ? t.nombreUsuarioAsignado : ''},
+                                                      data-fecha-limite=${t.fechaLimite != null ? #temporals.format(t.fechaLimite, 'yyyy-MM-dd''T''HH:mm') : ''}">
                                             <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
                                                 <span th:if="${t.prioridad != null}" class="sb-pill-badge" th:classappend="'badge-prioridad-' + ${t.prioridad}" th:text="${t.prioridad}">ALTA</span>
                                                 <span class="text-secondary text-truncate" style="font-size: 0.72rem;" th:if="${t.nombreGrupoTarea != null}" th:text="${t.nombreGrupoTarea}">Grupo</span>
@@ -243,6 +261,10 @@
 <!-- Isla flotante inferior Profesor + Perfil -->
 <div th:replace="~{fragments/layout :: dock('Profesor', false, false)}"></div>
 <div th:replace="~{fragments/layout :: modalPerfil}"></div>
+
+<th:block th:if="${equipo != null and tableroSeleccionado != null}">
+    <div th:replace="~{fragments/layout :: modalEstadisticas(${equipo.nombre + ' · ' + tableroSeleccionado.titulo})}"></div>
+</th:block>
 
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 </body>

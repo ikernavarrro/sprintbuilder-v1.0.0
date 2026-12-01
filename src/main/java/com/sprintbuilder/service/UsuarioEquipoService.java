@@ -80,6 +80,10 @@ public class UsuarioEquipoService {
 
         Usuario usuario = usuarioRepository.findById(dto.idUsuario())
             .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado con ID: " + dto.idUsuario()));
+        if (usuario.getRolSistema() != RolSistema.USUARIO) {
+            throw new ReglaNegocioException("No se pueden añadir administradores ni moderadores a un equipo.");
+        }
+        
         if (!Boolean.TRUE.equals(usuario.getActivo())) {
             throw new ReglaNegocioException("No se puede añadir un usuario inactivo a un equipo.");
         }

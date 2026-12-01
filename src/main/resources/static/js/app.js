@@ -610,22 +610,41 @@
        6. Kanban: Estadísticas + Filtros + Grupos + Drag/Click + Subtareas
        ---------------------------------------------------------------------- */
     function iniciarAccesosDirectosPestanasModal() {
-        document.querySelectorAll('[data-open-tab]').forEach((btn) => {
-            if (btn.dataset.sbTabBound === 'true') return;
-            btn.dataset.sbTabBound = 'true';
+        let pestanaPendiente = null;
+        let focoPendiente = null;
 
-            btn.addEventListener('click', () => {
-                const selectorPestana = btn.dataset.openTab;
-                const selectorFocus = btn.dataset.focusInput;
-                if (!selectorPestana || !window.bootstrap) return;
+        document.addEventListener('click', (evento) => {
+            const btn = evento.target instanceof Element ? evento.target.closest('[data-open-tab]') : null;
+            if (!btn) return;
+            pestanaPendiente = btn.dataset.openTab || null;
+            focoPendiente = btn.dataset.focusInput || null;
+        }, true);
 
-                window.setTimeout(() => {
-                    const trigger = document.querySelector(`[data-bs-target="${selectorPestana}"]`);
-                    if (trigger) window.bootstrap.Tab.getOrCreateInstance(trigger).show();
-                    if (selectorFocus) {
-                        window.setTimeout(() => document.querySelector(selectorFocus)?.focus(), 160);
+        document.querySelectorAll('.modal').forEach((modalEl) => {
+            modalEl.addEventListener('show.bs.modal', () => {
+                if (!window.bootstrap) return;
+                const objetivo = pestanaPendiente
+                    ? modalEl.querySelector(`[data-bs-target="${pestanaPendiente}"]`)
+                    : null;
+
+                if (objetivo) {
+                    window.bootstrap.Tab.getOrCreateInstance(objetivo).show();
+                } else {
+                    const algunaActiva = modalEl.querySelector('.tab-pane.active.show');
+                    const primeraTab = modalEl.querySelector('[data-bs-toggle="tab"]');
+                    if (!algunaActiva && primeraTab) {
+                        window.bootstrap.Tab.getOrCreateInstance(primeraTab).show();
                     }
-                }, 40);
+                }
+            });
+
+            modalEl.addEventListener('shown.bs.modal', () => {
+                if (focoPendiente) {
+                    const campo = modalEl.querySelector(focoPendiente);
+                    campo?.focus();
+                }
+                pestanaPendiente = null;
+                focoPendiente = null;
             });
         });
     }
@@ -972,7 +991,9 @@
             let indice = 0;
             while (indice < columnas.length && !encontrada) {
                 const rect = columnas[indice].getBoundingClientRect();
-                if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) encontrada = columnas[indice];
+                if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+                    encontrada = columnas[indice];
+                }
                 indice += 1;
             }
             return encontrada;
@@ -984,14 +1005,78 @@
             let indice = 0;
             while (indice < candidatas.length && !siguiente) {
                 const rect = candidatas[indice].getBoundingClientRect();
-                if (clientY < rect.top + rect.height / 2) siguiente = candidatas[indice];
+                if (clientY < rect.top + rect.height / 2) {
+                    siguiente = candidatas[indice];
+                }
                 indice += 1;
             }
             return siguiente;
         }
 
+        function aplicarAutoScrollArrastre() {
+            if (!estado || !estado.arrastrando) return;
+            const px = estado.ultimoClientX;
+            const py = estado.ultimoClientY;
+
+            const boardRect = boardEl.getBoundingClientRect();
+            const margenH = 56;
+            if (px < boardRect.left + margenH) {
+                const intensidad = (boardRect.left + margenH - px) / margenH;
+                boardEl.scrollLeft -= Math.ceil(intensidad * 14);
+            } else if (px > boardRect.right - margenH) {
+                const intensidad = (px - (boardRect.right - margenH)) / margenH;
+                boardEl.scrollLeft += Math.ceil(intensidad * 14);
+            }
+
+            const columna = encontrarColumnaBajoPuntero(px, py);
+            if (columna) {
+                const cuerpo = columna.querySelector('.kanban-column-body');
+                if (cuerpo && cuerpo.scrollHeight > cuerpo.clientHeight) {
+                    const colRect = cuerpo.getBoundingClientRect();
+                    const margenV = 64;
+                    if (py < colRect.top + margenV) {
+                        const intensidad = (colRect.top + margenV - py) / margenV;
+                        cuerpo.scrollTop -= Math.ceil(intensidad * 12);
+                    } else if (py > colRect.bottom - margenV) {
+                        const intensidad = (py - (colRect.bottom - margenV)) / margenV;
+                        cuerpo.scrollTop += Math.ceil(intensidad * 12);
+                    }
+                }
+            }
+        }
+
+        function actualizarSlotDestino(clientX, clientY) {
+            if (!estado || !estado.arrastrando) return;
+            const columna = encontrarColumnaBajoPuntero(clientX, clientY);
+            boardEl.querySelectorAll('.kanban-column.drag-over').forEach((c) => {
+                if (c !== columna) c.classList.remove('drag-over');
+            });
+
+            if (columna) {
+                columna.classList.add('drag-over');
+                const cuerpo = columna.querySelector('.kanban-column-body');
+                if (cuerpo) {
+                    const siguiente = encontrarSiguienteTarjeta(cuerpo, clientY);
+                    const placeholderVacio = cuerpo.querySelector('.kanban-empty-placeholder');
+                    const nodoReferencia = siguiente || placeholderVacio || null;
+
+                    if (estado.slot.parentElement !== cuerpo || estado.slot.nextSibling !== nodoReferencia) {
+                        ejecutarFlipEnColumna(cuerpo, () => {
+                            if (nodoReferencia) cuerpo.insertBefore(estado.slot, nodoReferencia);
+                            else cuerpo.appendChild(estado.slot);
+                        });
+                        window.BenchoSounds?.reproducir('tick');
+                    }
+                }
+            }
+        }
+
         function bucleFisicoArrastre() {
             if (!estado || !estado.arrastrando) return;
+
+            aplicarAutoScrollArrastre();
+            actualizarSlotDestino(estado.ultimoClientX, estado.ultimoClientY);
+
             const dx = estado.objetivoX - estado.actualX;
             const dy = estado.objetivoY - estado.actualY;
 
@@ -1007,9 +1092,20 @@
         }
 
         function iniciarArrastreFisico() {
-            const { card, rect } = estado;
+            if (!estado || estado.arrastrando) return;
+            const { card } = estado;
+            const rect = card.getBoundingClientRect();
+            estado.rect = rect;
+            estado.actualX = rect.left;
+            estado.actualY = rect.top;
+            estado.objetivoX = estado.ultimoClientX - estado.offsetX;
+            estado.objetivoY = estado.ultimoClientY - estado.offsetY;
             estado.arrastrando = true;
+
+            card.classList.remove('is-touch-pressing');
+            document.body.classList.add('sb-is-dragging-card');
             window.getSelection?.()?.removeAllRanges();
+            if (navigator.vibrate) navigator.vibrate(14);
             window.BenchoSounds?.reproducir('tick', true);
 
             const slot = document.createElement('div');
@@ -1023,45 +1119,48 @@
             card.classList.add('kanban-card-floating');
             card.style.width = `${rect.width}px`;
             card.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0) scale(1.03)`;
-            document.body.style.userSelect = 'none';
 
-            if (!reduceMotionQuery.matches) estado.rafId = window.requestAnimationFrame(bucleFisicoArrastre);
+            if (!reduceMotionQuery.matches) {
+                estado.rafId = window.requestAnimationFrame(bucleFisicoArrastre);
+            }
+        }
+
+        function limpiarTimerTactil() {
+            if (estado && estado.touchTimer) {
+                window.clearTimeout(estado.touchTimer);
+                estado.touchTimer = null;
+            }
+            estado?.card?.classList.remove('is-touch-pressing');
         }
 
         function moverPuntero(evento) {
-            if (!estado) return;
+            if (!estado || evento.pointerId !== estado.pointerId) return;
+            estado.ultimoClientX = evento.clientX;
+            estado.ultimoClientY = evento.clientY;
+
             const dist = Math.hypot(evento.clientX - estado.inicioX, evento.clientY - estado.inicioY);
+
             if (!estado.arrastrando) {
+                if (estado.esTactil && !estado.desdeHandle) {
+                    if (dist > 10) {
+                        limpiarTimerTactil();
+                        soltarPuntero(evento);
+                    }
+                    return;
+                }
                 if (dist < 6) return;
+                limpiarTimerTactil();
                 iniciarArrastreFisico();
             }
 
             evento.preventDefault();
             estado.objetivoX = evento.clientX - estado.offsetX;
             estado.objetivoY = evento.clientY - estado.offsetY;
-            if (reduceMotionQuery.matches) estado.card.style.transform = `translate3d(${estado.objetivoX}px, ${estado.objetivoY}px, 0)`;
 
-            const columna = encontrarColumnaBajoPuntero(evento.clientX, evento.clientY);
-            boardEl.querySelectorAll('.kanban-column.drag-over').forEach((c) => {
-                if (c !== columna) c.classList.remove('drag-over');
-            });
-
-            if (columna) {
-                columna.classList.add('drag-over');
-                const cuerpo = columna.querySelector('.kanban-column-body');
-                if (cuerpo) {
-                    const siguiente = encontrarSiguienteTarjeta(cuerpo, evento.clientY);
-                    const placeholderVacio = cuerpo.querySelector('.kanban-empty-placeholder');
-                    const nodoReferencia = siguiente || placeholderVacio || null;
-
-                    if (estado.slot.parentElement !== cuerpo || estado.slot.nextSibling !== nodoReferencia) {
-                        ejecutarFlipEnColumna(cuerpo, () => {
-                            if (nodoReferencia) cuerpo.insertBefore(estado.slot, nodoReferencia);
-                            else cuerpo.appendChild(estado.slot);
-                        });
-                        window.BenchoSounds?.reproducir('tick');
-                    }
-                }
+            if (reduceMotionQuery.matches) {
+                estado.card.style.transform = `translate3d(${estado.objetivoX}px, ${estado.objetivoY}px, 0)`;
+                aplicarAutoScrollArrastre();
+                actualizarSlotDestino(evento.clientX, evento.clientY);
             }
         }
 
@@ -1156,20 +1255,24 @@
             }
         }
 
-        function soltarPuntero() {
+        function soltarPuntero(evento) {
+            if (estado && evento && evento.pointerId !== undefined && evento.pointerId !== estado.pointerId) return;
+
             window.removeEventListener('pointermove', moverPuntero);
             window.removeEventListener('pointerup', soltarPuntero);
             window.removeEventListener('pointercancel', soltarPuntero);
 
             if (!estado) return;
+            limpiarTimerTactil();
+
             const captura = estado;
             estado = null;
-            document.body.style.userSelect = '';
+            document.body.classList.remove('sb-is-dragging-card');
 
             if (captura.rafId) window.cancelAnimationFrame(captura.rafId);
             boardEl.querySelectorAll('.kanban-column.drag-over').forEach((c) => c.classList.remove('drag-over'));
             if (!captura.arrastrando) return;
-            suprimirClickHasta = Date.now() + 280;
+            suprimirClickHasta = Date.now() + 300;
 
             const { card, slot, origenCuerpo, origenSiguiente, completadaAnterior } = captura;
             const cuerpoDestino = slot.parentElement || origenCuerpo;
@@ -1207,15 +1310,23 @@
         }
 
         boardEl.addEventListener('pointerdown', (evento) => {
-            if (bloqueadoPorRed || evento.button !== 0) return;
+            if (bloqueadoPorRed) return;
+            if (evento.pointerType === 'mouse' && evento.button !== 0) return;
             if (evento.target.closest('button, select, input, textarea, form, .sb-subtask-chip-link')) return;
+
             const card = evento.target.closest('.kanban-card');
             if (!card) return;
             const origenCuerpo = card.closest('.kanban-column-body');
             if (!origenCuerpo) return;
 
+            const esTactil = evento.pointerType === 'touch' || evento.pointerType === 'pen';
+            const desdeHandle = Boolean(evento.target.closest('.kanban-drag-handle'));
             const rect = card.getBoundingClientRect();
+
             estado = {
+                pointerId: evento.pointerId,
+                esTactil,
+                desdeHandle,
                 card,
                 origenCuerpo,
                 origenSiguiente: card.nextSibling,
@@ -1223,6 +1334,8 @@
                 rect,
                 inicioX: evento.clientX,
                 inicioY: evento.clientY,
+                ultimoClientX: evento.clientX,
+                ultimoClientY: evento.clientY,
                 offsetX: evento.clientX - rect.left,
                 offsetY: evento.clientY - rect.top,
                 actualX: rect.left,
@@ -1232,8 +1345,16 @@
                 inclinacion: 0,
                 arrastrando: false,
                 slot: null,
-                rafId: null
+                rafId: null,
+                touchTimer: null
             };
+
+            if (esTactil && !desdeHandle) {
+                card.classList.add('is-touch-pressing');
+                estado.touchTimer = window.setTimeout(() => {
+                    if (estado && !estado.arrastrando) iniciarArrastreFisico();
+                }, 220);
+            }
 
             window.addEventListener('pointermove', moverPuntero, { passive: false });
             window.addEventListener('pointerup', soltarPuntero);
@@ -1915,25 +2036,290 @@
         });
     }
 
+    /* ----------------------------------------------------------------------
+       11. Analítica Avanzada con Chart.js (Usuarios y Moderadores)
+       ---------------------------------------------------------------------- */
+    function iniciarEstadisticasAvanzadas() {
+        const modalEl = document.getElementById('sbEstadisticasModal');
+        if (!modalEl) return;
+
+        const selGrupo = document.getElementById('statsFilterGroup');
+        const selPrio = document.getElementById('statsFilterPriority');
+        const selAsignado = document.getElementById('statsFilterAssignee');
+        const selEstado = document.getElementById('statsFilterStatus');
+        const btnReset = document.getElementById('statsFilterReset');
+
+        const charts = { phases: null, priorities: null, assignees: null, groups: null };
+
+        function leerTareasDelTablero() {
+            const lista = [];
+            const ahora = new Date();
+            document.querySelectorAll('.kanban-column').forEach((col) => {
+                const cuerpo = col.querySelector('.kanban-column-body');
+                const faseNombre = (cuerpo?.dataset.faseNombre || col.querySelector('h2, h4')?.textContent || 'Fase').trim();
+
+                col.querySelectorAll('.kanban-card').forEach((card) => {
+                    const fechaStr = card.dataset.fechaLimite || '';
+                    const fechaLimite = fechaStr ? new Date(fechaStr) : null;
+                    const completada = card.classList.contains('kanban-card-completed');
+                    const vencida = Boolean(!completada && fechaLimite && !Number.isNaN(fechaLimite.getTime()) && fechaLimite < ahora);
+
+                    lista.push({
+                        nombre: card.dataset.nombre || 'Tarea',
+                        fase: faseNombre,
+                        prioridad: (card.dataset.prioridad || 'MEDIA').toUpperCase(),
+                        grupo: (card.dataset.grupoNombre || 'Sin grupo').trim(),
+                        responsable: (card.dataset.responsable || '').trim() || 'Sin asignar',
+                        completada,
+                        vencida,
+                        bloqueada: faseNombre.toLowerCase() === 'bloqueado'
+                    });
+                });
+            });
+            return lista;
+        }
+
+        function poblarSelectOpciones(selectEl, etiquetaBase, valores) {
+            if (!selectEl) return;
+            const actual = selectEl.value;
+            vaciarContenedor(selectEl);
+            const optBase = document.createElement('option');
+            optBase.value = '';
+            optBase.textContent = etiquetaBase;
+            selectEl.appendChild(optBase);
+
+            Array.from(valores).sort((a, b) => a.localeCompare(b, 'es')).forEach((v) => {
+                const opt = document.createElement('option');
+                opt.value = v;
+                opt.textContent = v;
+                selectEl.appendChild(opt);
+            });
+            selectEl.value = Array.from(valores).includes(actual) ? actual : '';
+        }
+
+        function destruirGraficos() {
+            Object.keys(charts).forEach((k) => {
+                if (charts[k]) {
+                    charts[k].destroy();
+                    charts[k] = null;
+                }
+            });
+        }
+
+        function renderizarEstadisticas() {
+            const todas = leerTareasDelTablero();
+            const gVal = selGrupo ? selGrupo.value : '';
+            const pVal = selPrio ? selPrio.value : '';
+            const aVal = selAsignado ? selAsignado.value : '';
+            const eVal = selEstado ? selEstado.value : '';
+
+            const filtradas = todas.filter((t) => {
+                if (gVal && t.grupo !== gVal) return false;
+                if (pVal && t.prioridad !== pVal) return false;
+                if (aVal && t.responsable !== aVal) return false;
+                if (eVal === 'COMPLETADA' && !t.completada) return false;
+                if (eVal === 'PENDIENTE' && t.completada) return false;
+                if (eVal === 'VENCIDA' && !t.vencida) return false;
+                return true;
+            });
+
+            btnReset?.classList.toggle('d-none', !(gVal || pVal || aVal || eVal));
+
+            const total = filtradas.length;
+            const done = filtradas.filter((t) => t.completada).length;
+            const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+            const urgentes = filtradas.filter((t) => t.prioridad === 'URGENTE').length;
+            const bloqueadas = filtradas.filter((t) => t.bloqueada).length;
+            const vencidas = filtradas.filter((t) => t.vencida).length;
+
+            const setText = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = String(val);
+            };
+            setText('stKpiTotal', total);
+            setText('stKpiPct', `${pct}%`);
+            setText('stKpiDone', done);
+            setText('stKpiUrgent', urgentes);
+            setText('stKpiBlocked', bloqueadas);
+            setText('stKpiOverdue', vencidas);
+
+            if (typeof window.Chart !== 'function') return;
+            destruirGraficos();
+
+            const esOscuro = document.documentElement.getAttribute('data-theme') === 'dark';
+            const colorTexto = esOscuro ? '#CBD5E1' : '#475569';
+            const colorGrid = esOscuro ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)';
+
+            const mapaFases = new Map();
+            filtradas.forEach((t) => mapaFases.set(t.fase, (mapaFases.get(t.fase) || 0) + 1));
+            const ctxPhases = document.getElementById('sbChartPhases');
+            if (ctxPhases) {
+                charts.phases = new window.Chart(ctxPhases, {
+                    type: 'doughnut',
+                    data: {
+                        labels: Array.from(mapaFases.keys()),
+                        datasets: [{
+                            data: Array.from(mapaFases.values()),
+                            backgroundColor: ['#4385C6', '#1A5296', '#F59E0B', '#10B981', '#0EA5E9', '#95CAF5'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '64%',
+                        plugins: { legend: { position: 'bottom', labels: { color: colorTexto, boxWidth: 10, padding: 12 } } }
+                    }
+                });
+            }
+
+            const ordenPrio = ['URGENTE', 'ALTA', 'MEDIA', 'BAJA'];
+            const datosPrio = ordenPrio.map((p) => filtradas.filter((t) => t.prioridad === p).length);
+            const ctxPrio = document.getElementById('sbChartPriorities');
+            if (ctxPrio) {
+                charts.priorities = new window.Chart(ctxPrio, {
+                    type: 'bar',
+                    data: {
+                        labels: ordenPrio,
+                        datasets: [{
+                            label: 'Tareas',
+                            data: datosPrio,
+                            backgroundColor: ['#EF4444', '#EA580C', '#F59E0B', '#0EA5E9'],
+                            borderRadius: 8,
+                            maxBarThickness: 38
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: { ticks: { color: colorTexto }, grid: { display: false } },
+                            y: { beginAtZero: true, ticks: { stepSize: 1, color: colorTexto }, grid: { color: colorGrid } }
+                        }
+                    }
+                });
+            }
+
+            const mapaResp = new Map();
+            filtradas.forEach((t) => {
+                const entry = mapaResp.get(t.responsable) || { done: 0, active: 0 };
+                if (t.completada) entry.done += 1;
+                else entry.active += 1;
+                mapaResp.set(t.responsable, entry);
+            });
+            const labelsResp = Array.from(mapaResp.keys());
+            const ctxResp = document.getElementById('sbChartAssignees');
+            if (ctxResp) {
+                charts.assignees = new window.Chart(ctxResp, {
+                    type: 'bar',
+                    data: {
+                        labels: labelsResp,
+                        datasets: [
+                            { label: 'Completadas', data: labelsResp.map((r) => mapaResp.get(r).done), backgroundColor: '#10B981', borderRadius: 6 },
+                            { label: 'Activas', data: labelsResp.map((r) => mapaResp.get(r).active), backgroundColor: '#4385C6', borderRadius: 6 }
+                        ]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom', labels: { color: colorTexto, boxWidth: 10 } } },
+                        scales: {
+                            x: { stacked: true, beginAtZero: true, ticks: { stepSize: 1, color: colorTexto }, grid: { color: colorGrid } },
+                            y: { stacked: true, ticks: { color: colorTexto }, grid: { display: false } }
+                        }
+                    }
+                });
+            }
+
+            const mapaGrupos = new Map();
+            filtradas.forEach((t) => {
+                const entry = mapaGrupos.get(t.grupo) || { done: 0, active: 0 };
+                if (t.completada) entry.done += 1;
+                else entry.active += 1;
+                mapaGrupos.set(t.grupo, entry);
+            });
+            const labelsGrupos = Array.from(mapaGrupos.keys());
+            const ctxGrupos = document.getElementById('sbChartGroups');
+            if (ctxGrupos) {
+                charts.groups = new window.Chart(ctxGrupos, {
+                    type: 'bar',
+                    data: {
+                        labels: labelsGrupos,
+                        datasets: [
+                            { label: 'Completadas', data: labelsGrupos.map((g) => mapaGrupos.get(g).done), backgroundColor: '#1A5296', borderRadius: 6 },
+                            { label: 'Pendientes', data: labelsGrupos.map((g) => mapaGrupos.get(g).active), backgroundColor: '#95CAF5', borderRadius: 6 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom', labels: { color: colorTexto, boxWidth: 10 } } },
+                        scales: {
+                            x: { stacked: true, ticks: { color: colorTexto }, grid: { display: false } },
+                            y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1, color: colorTexto }, grid: { color: colorGrid } }
+                        }
+                    }
+                });
+            }
+        }
+
+        modalEl.addEventListener('shown.bs.modal', () => {
+            const todas = leerTareasDelTablero();
+            poblarSelectOpciones(selGrupo, 'Grupo: Todos', new Set(todas.map((t) => t.grupo)));
+            poblarSelectOpciones(selAsignado, 'Responsable: Todos', new Set(todas.map((t) => t.responsable)));
+            renderizarEstadisticas();
+        });
+
+        modalEl.addEventListener('hidden.bs.modal', destruirGraficos);
+
+        [selGrupo, selPrio, selAsignado, selEstado].forEach((sel) => {
+            sel?.addEventListener('change', () => {
+                window.BenchoSounds?.reproducir('tick');
+                renderizarEstadisticas();
+            });
+        });
+
+        btnReset?.addEventListener('click', () => {
+            if (selGrupo) selGrupo.value = '';
+            if (selPrio) selPrio.value = '';
+            if (selAsignado) selAsignado.value = '';
+            if (selEstado) selEstado.value = '';
+            window.BenchoSounds?.reproducir('step', true);
+            renderizarEstadisticas();
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
-        iniciarLogosConRespaldo();
-        iniciarTelonBencho();
-        iniciarBotonesOjoPassword();
-        iniciarTemaSonidoYMenuMovil();
-        enlazarValidacionEnContenedor(document);
-        iniciarAuthCardSwap();
-        iniciarConfirmaciones();
-        iniciarSelectorVisualEspacio();
-        iniciarKanban();
-        iniciarChatFluido();
-        iniciarNotificacionesPro();
-        iniciarPomodoroDockYFocusPlus();
-        iniciarAperturasYUtilidades();
-        window.BenchoMotion?.iniciar();
-        finalizarLoaderVistaPro();
+        const ejecutarSeguro = (nombre, fn) => {
+            try {
+                fn();
+            } catch (err) {
+                console.error(`[SprintBuilder] Error en ${nombre}:`, err);
+            }
+        };
+
+        ejecutarSeguro('logos', iniciarLogosConRespaldo);
+        ejecutarSeguro('telon', iniciarTelonBencho);
+        ejecutarSeguro('passwordToggle', iniciarBotonesOjoPassword);
+        ejecutarSeguro('temaSonidoDock', iniciarTemaSonidoYMenuMovil);
+        ejecutarSeguro('validacion', () => enlazarValidacionEnContenedor(document));
+        ejecutarSeguro('authSwap', iniciarAuthCardSwap);
+        ejecutarSeguro('confirmaciones', iniciarConfirmaciones);
+        ejecutarSeguro('espacios', iniciarSelectorVisualEspacio);
+        ejecutarSeguro('kanban', iniciarKanban);
+        ejecutarSeguro('chat', iniciarChatFluido);
+        ejecutarSeguro('notificaciones', iniciarNotificacionesPro);
+        ejecutarSeguro('pomodoro', iniciarPomodoroDockYFocusPlus);
+        ejecutarSeguro('estadisticas', iniciarEstadisticasAvanzadas);
+        ejecutarSeguro('utilidades', iniciarAperturasYUtilidades);
+        ejecutarSeguro('motion', () => window.BenchoMotion?.iniciar());
+        ejecutarSeguro('loader', finalizarLoaderVistaPro);
 
         console.info(
-            `[SprintBuilder] Interfaz Pro lista (${window.SprintModelos.util.formatearMarcaTemporal()}). Sonido: ${window.BenchoSounds?.activo}.`
+            `[SprintBuilder] Interfaz Pro lista (${window.SprintModelos?.util?.formatearMarcaTemporal?.() || ''}).`
         );
     });
 })();
+
