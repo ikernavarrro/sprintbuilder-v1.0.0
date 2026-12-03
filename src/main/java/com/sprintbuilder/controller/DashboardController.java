@@ -19,6 +19,7 @@ import com.sprintbuilder.domain.enums.EstadoEquipo;
 import com.sprintbuilder.domain.enums.EstadoTablero;
 import com.sprintbuilder.domain.enums.Prioridad;
 import com.sprintbuilder.domain.enums.RolEquipo;
+import com.sprintbuilder.domain.enums.RolSistema;
 import com.sprintbuilder.domain.enums.TipoNotificacion;
 import com.sprintbuilder.dto.EquipoRequestDTO;
 import com.sprintbuilder.dto.EquipoResponseDTO;
@@ -154,6 +155,17 @@ public class DashboardController {
 
         boolean esGestorEquipoActivo = equipoActivo != null && equiposGestionablesIds.contains(equipoActivo.id());
 
+        // Solo usuarios estándar (ni ADMIN ni MODERADOR) que aún no pertenezcan al equipo
+        Set<Long> idsMiembrosActuales = miembrosEquipo.stream()
+            .map(UsuarioEquipoResponseDTO::idUsuario)
+            .collect(Collectors.toSet());
+        List<UsuarioResponseDTO> usuariosDisponibles = esGestorEquipoActivo
+            ? usuarioService.listarActivos().stream()
+                .filter(u -> u.rolSistema() == RolSistema.USUARIO)
+                .filter(u -> !idsMiembrosActuales.contains(u.id()))
+                .toList()
+            : Collections.emptyList();
+
         if (tableroActivo == null && !tablerosEquipo.isEmpty()) {
             tableroActivo = tablerosEquipo.stream()
                 .filter(t -> t.estado() == EstadoTablero.ACTIVO)
@@ -172,7 +184,6 @@ public class DashboardController {
                 .map(TareaResponseDTO::id)
                 .collect(Collectors.toSet());
 
-            // Agrupa subtareas bajo su tarea padre para mostrarlas anidadas dentro de la tarjeta
             Map<Long, List<TareaResponseDTO>> subtareasPorPadre = new LinkedHashMap<>();
             for (TareaResponseDTO t : tareasTablero) {
                 if (t.idTareaPadre() != null && idsTareasTablero.contains(t.idTareaPadre())) {
@@ -220,11 +231,12 @@ public class DashboardController {
         model.addAttribute("conteoMiembrosPorEquipo", conteoMiembrosPorEquipo);
         model.addAttribute("equiposGestionablesIds", equiposGestionablesIds);
         model.addAttribute("esGestorAlgunEquipo", !equiposGestionablesIds.isEmpty());
-        model.addAttribute("mostrarSelectorInicial", Boolean.TRUE.equals(selector));
+        boolean abrirSelector = Boolean.TRUE.equals(selector) || misEquipos.isEmpty();
+        model.addAttribute("mostrarSelectorInicial", abrirSelector);
         model.addAttribute("equipoActivo", equipoActivo);
         model.addAttribute("esGestorEquipoActivo", esGestorEquipoActivo);
         model.addAttribute("miembrosEquipo", miembrosEquipo);
-        model.addAttribute("usuariosDisponibles", esGestorEquipoActivo ? usuarioService.listarActivos() : Collections.emptyList());
+        model.addAttribute("usuariosDisponibles", usuariosDisponibles);
         model.addAttribute("rolesEquipo", RolEquipo.values());
         model.addAttribute("estadosEquipo", EstadoEquipo.values());
         model.addAttribute("tablerosEquipo", tablerosEquipo);

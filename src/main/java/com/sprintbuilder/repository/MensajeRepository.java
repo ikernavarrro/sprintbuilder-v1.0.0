@@ -3,6 +3,7 @@ package com.sprintbuilder.repository;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -33,4 +34,9 @@ public interface MensajeRepository extends JpaRepository<Mensaje, Long> {
     // Busca los mensajes de un equipo cargando autor y tarea etiquetada en una sola consulta (JOIN FETCH / LEFT JOIN FETCH)
     @Query("SELECT m FROM Mensaje m JOIN FETCH m.usuarioAutor LEFT JOIN FETCH m.tareaEtiquetada WHERE m.equipo.id = :idEquipo ORDER BY m.fechaPublicacion DESC")
     List<Mensaje> findByEquipoIdWithDetailsOrderByFechaPublicacionDesc(@Param("idEquipo") Long idEquipo);
+
+    // Desvincula una tarea etiquetada de los mensajes antes de eliminarla
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Mensaje m SET m.tareaEtiquetada = null WHERE m.tareaEtiquetada.id = :idTarea")
+    int desvincularTarea(@Param("idTarea") Long idTarea);
 }

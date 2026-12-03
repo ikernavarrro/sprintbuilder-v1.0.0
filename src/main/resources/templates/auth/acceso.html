@@ -1,287 +1,243 @@
 <!DOCTYPE html>
-<html lang="es"
-      data-theme="light"
-      data-bs-theme="light"
-      xmlns:th="http://www.thymeleaf.org">
+<html lang="es" data-theme="light" data-bs-theme="light" xmlns:th="http://www.thymeleaf.org">
+
 <head th:replace="~{fragments/layout :: head('Acceso')}"></head>
+
 <body class="sb-has-dock">
 
-<!-- Fondo animado fluido global (sin aros) -->
-<div th:replace="~{fragments/layout :: ambientBackdrop}"></div>
+	<!-- Fondo animado fluido global (sin aros) -->
+	<div th:replace="~{fragments/layout :: ambientBackdrop}"></div>
 
-<!-- ======================================================================
-     PANTALLA DE CARGA ESTILO TELÓN BENCHO
-     ====================================================================== -->
-<div id="sbAuthCurtain" class="sb-curtain" role="status" aria-label="Cargando SprintBuilder">
-    <div class="sb-curtain-inner">
-        <div class="sb-curtain-emblem">
-            <svg class="sb-curtain-ring" viewBox="0 0 92 92" fill="none" aria-hidden="true">
-                <circle cx="46" cy="46" r="42" stroke="rgba(149, 202, 245, 0.22)" stroke-width="2"/>
-                <path d="M46 4 A42 42 0 0 1 88 46" stroke="#95CAF5" stroke-width="2.6" stroke-linecap="round"/>
-                <path d="M46 88 A42 42 0 0 1 12 71" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-            <svg class="sb-curtain-ring-inner" viewBox="0 0 76 76" fill="none" aria-hidden="true">
-                <circle cx="38" cy="38" r="34" stroke="rgba(255, 255, 255, 0.14)" stroke-width="1.5" stroke-dasharray="6 10"/>
-                <path d="M38 4 A34 34 0 0 0 10 19" stroke="#95CAF5" stroke-width="2" stroke-linecap="round"/>
-            </svg>
+	<!-- Pantalla de carga estilo telón Bencho -->
+	<div id="sbAuthCurtain" class="sb-curtain" role="status" aria-label="Cargando SprintBuilder">
+		<div class="sb-curtain-inner">
+			<div class="sb-curtain-emblem">
+				<svg class="sb-curtain-ring" viewBox="0 0 92 92" fill="none" aria-hidden="true">
+					<circle cx="46" cy="46" r="42" stroke="rgba(149, 202, 245, 0.22)" stroke-width="2" />
+					<path d="M46 4 A42 42 0 0 1 88 46" stroke="#95CAF5" stroke-width="2.6" stroke-linecap="round" />
+					<path d="M46 88 A42 42 0 0 1 12 71" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" />
+				</svg>
+				<svg class="sb-curtain-ring-inner" viewBox="0 0 76 76" fill="none" aria-hidden="true">
+					<circle cx="38" cy="38" r="34" stroke="rgba(255, 255, 255, 0.14)" stroke-width="1.5"
+						stroke-dasharray="6 10" />
+					<path d="M38 4 A34 34 0 0 0 10 19" stroke="#95CAF5" stroke-width="2" stroke-linecap="round" />
+				</svg>
 
-            <div class="sb-curtain-core">
-                <img src="../../static/images/logo.png"
-                     th:src="@{/images/logo.png}"
-                     alt="SprintBuilder"
-                     class="sb-curtain-logo-img d-none"
-                     data-logo-fallback="sbCurtainSvgFallback"/>
-                <span id="sbCurtainSvgFallback" aria-hidden="true">
-                    <svg width="32" height="32" viewBox="0 0 36 36" fill="none">
-                        <rect x="4" y="6" width="14" height="6" rx="3" fill="#95CAF5"/>
-                        <rect x="10" y="15" width="20" height="6" rx="3" fill="#FFFFFF"/>
-                        <rect x="16" y="24" width="16" height="6" rx="3" fill="#4385C6"/>
-                    </svg>
-                </span>
-            </div>
-        </div>
+				<div class="sb-curtain-core">
+					<img src="../../static/images/logo.png" th:src="@{/images/logo.png}" alt="SprintBuilder"
+						class="sb-curtain-logo-img d-none" data-logo-fallback="sbCurtainSvgFallback" />
+					<span id="sbCurtainSvgFallback" aria-hidden="true">
+						<svg width="32" height="32" viewBox="0 0 36 36" fill="none">
+							<rect x="4" y="6" width="14" height="6" rx="3" fill="#95CAF5" />
+							<rect x="10" y="15" width="20" height="6" rx="3" fill="#FFFFFF" />
+							<rect x="16" y="24" width="16" height="6" rx="3" fill="#4385C6" />
+						</svg>
+					</span>
+				</div>
+			</div>
 
-        <p class="sb-curtain-title">SprintBuilder</p>
-        <div class="sb-curtain-bar" aria-hidden="true">
-            <div class="sb-curtain-bar-fill"></div>
-        </div>
-    </div>
-</div>
+			<p class="sb-curtain-title">SprintBuilder</p>
+			<div class="sb-curtain-bar" aria-hidden="true">
+				<div class="sb-curtain-bar-fill"></div>
+			</div>
+		</div>
+	</div>
 
-<!-- ======================================================================
-     ESCENA PRINCIPAL: TARJETA GLASSMORPHISM CENTRADA
-     ====================================================================== -->
-<main class="sb-auth-scene">
-    <section id="sbAuthCard"
-             class="sb-auth-card is-waiting-curtain"
-             th:attr="data-initial-mode=${modoInicial != null ? modoInicial : 'login'}"
-             data-initial-mode="login">
+	<!-- Tarjeta Glassmorphism centrada -->
+	<main class="sb-auth-scene">
+		<section id="sbAuthCard" class="sb-auth-card is-waiting-curtain"
+			th:attr="data-initial-mode=${modoInicial != null ? modoInicial : 'login'}" data-initial-mode="login">
 
-        <!-- Tile superior para el logo propio -->
-        <div class="sb-auth-logo-tile" data-magnetic data-magnetic-strength="0.14">
-            <img src="../../static/images/logo.png"
-                 th:src="@{/images/logo.png}"
-                 alt="Logo SprintBuilder"
-                 class="sb-auth-logo-img d-none"
-                 data-logo-fallback="sbAuthLogoFallback"/>
-            <span id="sbAuthLogoFallback" aria-hidden="true">
-                <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
-                    <rect x="4" y="6" width="14" height="6" rx="3" fill="#95CAF5"/>
-                    <rect x="10" y="15" width="20" height="6" rx="3" fill="#4385C6"/>
-                    <rect x="16" y="24" width="16" height="6" rx="3" fill="#1A5296"/>
-                </svg>
-            </span>
-        </div>
+			<div class="sb-auth-logo-tile" data-magnetic data-magnetic-strength="0.14">
+				<img src="../../static/images/logo.png" th:src="@{/images/logo.png}" alt="Logo SprintBuilder"
+					class="sb-auth-logo-img d-none" data-logo-fallback="sbAuthLogoFallback" />
+				<span id="sbAuthLogoFallback" aria-hidden="true">
+					<svg width="34" height="34" viewBox="0 0 36 36" fill="none">
+						<rect x="4" y="6" width="14" height="6" rx="3" fill="#95CAF5" />
+						<rect x="10" y="15" width="20" height="6" rx="3" fill="#4385C6" />
+						<rect x="16" y="24" width="16" height="6" rx="3" fill="#1A5296" />
+					</svg>
+				</span>
+			</div>
 
-        <div class="text-center mb-4">
-            <h1 id="authCardTitle" class="h4 fw-bold mb-1">Inicia sesión con tu correo</h1>
-            <p id="authCardSubtitle" class="small text-secondary mb-0 px-2">
-                Organiza tus equipos, tableros Kanban y entregas en un solo lugar.
-            </p>
-        </div>
+			<div class="text-center mb-4">
+				<h1 id="authCardTitle" class="h4 fw-bold mb-1">Inicia sesión con tu correo</h1>
+				<p id="authCardSubtitle" class="small text-secondary mb-0 px-2">
+					Organiza tus equipos, tableros Kanban y entregas en un solo lugar.
+				</p>
+			</div>
 
-        <!-- Alertas -->
-        <div th:if="${mensajeExito != null and !#strings.isEmpty(mensajeExito)}"
-             class="alert alert-success sb-alert alert-dismissible fade show small mb-3"
-             role="alert" data-flash-toast="success">
-            <i class="bi bi-check-circle-fill flex-shrink-0"></i>
-            <span class="flex-grow-1" th:text="${mensajeExito}">Cuenta creada correctamente.</span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
+			<!-- Alertas -->
+			<div th:if="${mensajeExito != null and !#strings.isEmpty(mensajeExito)}"
+				class="alert alert-success sb-alert alert-dismissible fade show small mb-3" role="alert"
+				data-flash-toast="success">
+				<i class="bi bi-check-circle-fill flex-shrink-0"></i>
+				<span class="flex-grow-1" th:text="${mensajeExito}">Cuenta creada correctamente.</span>
+				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+			</div>
 
-        <div th:if="${mensajeError != null and !#strings.isEmpty(mensajeError)}"
-             class="alert alert-danger sb-alert alert-dismissible fade show small mb-3"
-             role="alert" data-flash-toast="error">
-            <i class="bi bi-exclamation-octagon-fill flex-shrink-0"></i>
-            <span class="flex-grow-1" th:text="${mensajeError}">Error al procesar la solicitud.</span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
+			<div th:if="${mensajeError != null and !#strings.isEmpty(mensajeError)}"
+				class="alert alert-danger sb-alert alert-dismissible fade show small mb-3" role="alert"
+				data-flash-toast="error">
+				<i class="bi bi-exclamation-octagon-fill flex-shrink-0"></i>
+				<span class="flex-grow-1" th:text="${mensajeError}">Error al procesar la solicitud.</span>
+				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+			</div>
 
-        <div th:if="${param.error != null}"
-             class="alert alert-danger sb-alert alert-dismissible fade show small mb-3"
-             role="alert" data-flash-toast="error">
-            <i class="bi bi-shield-exclamation flex-shrink-0"></i>
-            <span class="flex-grow-1">Credenciales incorrectas, cuenta desactivada o acceso exclusivo con Google.</span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
+			<div th:if="${param.error != null}"
+				class="alert alert-danger sb-alert alert-dismissible fade show small mb-3" role="alert"
+				data-flash-toast="error">
+				<i class="bi bi-shield-exclamation flex-shrink-0"></i>
+				<span class="flex-grow-1">Credenciales incorrectas, cuenta desactivada o acceso exclusivo con
+					Google.</span>
+				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+			</div>
 
-        <div th:if="${param.logout != null}"
-             class="alert alert-success sb-alert alert-dismissible fade show small mb-3"
-             role="alert" data-flash-toast="success">
-            <i class="bi bi-check-circle-fill flex-shrink-0"></i>
-            <span class="flex-grow-1">Sesión cerrada correctamente.</span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
+			<div th:if="${param.logout != null}"
+				class="alert alert-success sb-alert alert-dismissible fade show small mb-3" role="alert"
+				data-flash-toast="success">
+				<i class="bi bi-check-circle-fill flex-shrink-0"></i>
+				<span class="flex-grow-1">Sesión cerrada correctamente.</span>
+				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+			</div>
 
-        <!-- PANEL 1: LOGIN -->
-        <div id="authPanelLogin">
-            <form th:action="@{/login}"
-                  action="/login"
-                  method="post"
-                  class="needs-validation d-flex flex-column gap-2"
-                  novalidate>
-                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+			<!-- PANEL 1: LOGIN -->
+			<div id="authPanelLogin">
+				<form th:action="@{/login}" action="/login" method="post"
+					class="needs-validation d-flex flex-column gap-2" novalidate>
+					<input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}"
+						th:value="${_csrf.token}" />
 
-                <div>
-                    <div class="sb-auth-field">
-                        <i class="bi bi-envelope-fill sb-auth-field-icon" aria-hidden="true"></i>
-                        <input type="email"
-                               id="loginEmail"
-                               name="email"
-                               class="sb-auth-input form-control"
-                               placeholder="Correo electrónico"
-                               autocomplete="email"
-                               aria-label="Correo electrónico"
-                               required/>
-                    </div>
-                </div>
+					<div>
+						<div class="sb-auth-field">
+							<i class="bi bi-envelope-fill sb-auth-field-icon" aria-hidden="true"></i>
+							<input type="email" id="loginEmail" name="email" class="sb-auth-input form-control"
+								placeholder="Correo electrónico" autocomplete="email" aria-label="Correo electrónico"
+								required />
+						</div>
+					</div>
 
-                <div>
-                    <div class="sb-auth-field">
-                        <i class="bi bi-lock-fill sb-auth-field-icon" aria-hidden="true"></i>
-                        <input type="password"
-                               id="loginPassword"
-                               name="password"
-                               class="sb-auth-input sb-auth-input-pass form-control"
-                               placeholder="Contraseña"
-                               autocomplete="current-password"
-                               aria-label="Contraseña"
-                               required/>
-                        <button type="button"
-                                class="sb-auth-eye-btn"
-                                data-toggle-password="loginPassword"
-                                aria-label="Mostrar u ocultar contraseña"
-                                aria-pressed="false">
-                            <i class="bi bi-eye-slash-fill" aria-hidden="true"></i>
-                        </button>
-                    </div>
-                </div>
+					<div>
+						<div class="sb-auth-field">
+							<i class="bi bi-lock-fill sb-auth-field-icon" aria-hidden="true"></i>
+							<input type="password" id="loginPassword" name="password"
+								class="sb-auth-input sb-auth-input-pass form-control" placeholder="Contraseña"
+								autocomplete="current-password" aria-label="Contraseña" required />
+							<button type="button" class="sb-auth-eye-btn" data-toggle-password="loginPassword"
+								aria-label="Mostrar u ocultar contraseña" aria-pressed="false">
+								<i class="bi bi-eye-slash-fill" aria-hidden="true"></i>
+							</button>
+						</div>
+					</div>
 
-                <button type="submit" class="sb-auth-cta mt-2" data-magnetic data-magnetic-strength="0.12">
-                    Comenzar ahora
-                </button>
-            </form>
+					<button type="submit" class="sb-auth-cta mt-2" data-magnetic data-magnetic-strength="0.12">
+						Comenzar ahora
+					</button>
+				</form>
 
-            <div class="sb-auth-divider">o continúa con</div>
+				<div class="sb-auth-divider">o continúa con</div>
 
-            <a th:href="@{/oauth2/authorization/google}"
-               href="/oauth2/authorization/google"
-               class="sb-auth-google-btn"
-               data-magnetic
-               data-magnetic-strength="0.12">
-                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89Z"/>
-                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3.02c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.27v3.12A12 12 0 0 0 12 24Z"/>
-                    <path fill="#FBBC05" d="M5.28 14.27a7.21 7.21 0 0 1 0-4.54V6.61H1.27a12 12 0 0 0 0 10.78l4.01-3.12Z"/>
-                    <path fill="#EA4335" d="M12 4.78c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.61l4.01 3.12C6.23 6.89 8.88 4.78 12 4.78Z"/>
-                </svg>
-                <span>Google</span>
-            </a>
+				<!-- Botón Google desactivado con etiqueta Próximamente -->
+				<button type="button" class="sb-auth-google-btn is-disabled" disabled aria-disabled="true"
+					title="Inicio de sesión con Google disponible próximamente">
+					<span class="d-inline-flex align-items-center gap-2">
+						<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+							<path fill="#4285F4"
+								d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89Z" />
+							<path fill="#34A853"
+								d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3.02c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.27v3.12A12 12 0 0 0 12 24Z" />
+							<path fill="#FBBC05"
+								d="M5.28 14.27a7.21 7.21 0 0 1 0-4.54V6.61H1.27a12 12 0 0 0 0 10.78l4.01-3.12Z" />
+							<path fill="#EA4335"
+								d="M12 4.78c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.61l4.01 3.12C6.23 6.89 8.88 4.78 12 4.78Z" />
+						</svg>
+						<span>Google</span>
+					</span>
+					<span class="sb-soon-pill">Próximamente</span>
+				</button>
 
-            <div class="text-center mt-3">
-                <span class="small text-secondary">¿No tienes cuenta?</span>
-                <a href="/registro" class="small sb-auth-link ms-1" data-switch-auth="registro">Crear cuenta</a>
-            </div>
-        </div>
+				<div class="text-center mt-3">
+					<span class="small text-secondary">¿No tienes cuenta?</span>
+					<a href="/registro" class="small sb-auth-link ms-1" data-switch-auth="registro">Crear cuenta</a>
+				</div>
+			</div>
 
-        <!-- PANEL 2: REGISTRO -->
-        <div id="authPanelRegistro" class="d-none">
-            <form th:action="@{/registro}"
-                  action="/registro"
-                  th:object="${usuarioForm}"
-                  method="post"
-                  class="needs-validation d-flex flex-column gap-2"
-                  novalidate>
-                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                <input type="hidden" th:field="*{proveedor}"/>
+			<!-- PANEL 2: REGISTRO -->
+			<div id="authPanelRegistro" class="d-none">
+				<form th:action="@{/registro}" action="/registro" th:object="${usuarioForm}" method="post"
+					class="needs-validation d-flex flex-column gap-2" novalidate>
+					<input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}"
+						th:value="${_csrf.token}" />
+					<input type="hidden" th:field="*{proveedor}" />
 
-                <div class="row g-2">
-                    <div class="col-12 col-sm-6">
-                        <div class="sb-auth-field">
-                            <i class="bi bi-person-fill sb-auth-field-icon" aria-hidden="true"></i>
-                            <input type="text"
-                                   id="regNombre"
-                                   th:field="*{nombre}"
-                                   class="sb-auth-input form-control pe-2"
-                                   th:classappend="${#fields.hasErrors('nombre')} ? 'is-invalid'"
-                                   placeholder="Nombre *"
-                                   maxlength="100"
-                                   autocomplete="given-name"
-                                   required/>
-                        </div>
-                        <div class="invalid-feedback d-block small" th:if="${#fields.hasErrors('nombre')}" th:errors="*{nombre}">Error</div>
-                    </div>
-                    <div class="col-12 col-sm-6">
-                        <div class="sb-auth-field">
-                            <i class="bi bi-person-vcard sb-auth-field-icon" aria-hidden="true"></i>
-                            <input type="text"
-                                   id="regApellidos"
-                                   th:field="*{apellidos}"
-                                   class="sb-auth-input form-control pe-2"
-                                   placeholder="Apellidos"
-                                   maxlength="150"
-                                   autocomplete="family-name"/>
-                        </div>
-                    </div>
-                </div>
+					<div class="row g-2">
+						<div class="col-12 col-sm-6">
+							<div class="sb-auth-field">
+								<i class="bi bi-person-fill sb-auth-field-icon" aria-hidden="true"></i>
+								<input type="text" id="regNombre" th:field="*{nombre}"
+									class="sb-auth-input form-control pe-2"
+									th:classappend="${#fields.hasErrors('nombre')} ? 'is-invalid'"
+									placeholder="Nombre *" maxlength="100" autocomplete="given-name" required />
+							</div>
+							<div class="invalid-feedback d-block small" th:if="${#fields.hasErrors('nombre')}"
+								th:errors="*{nombre}">Error</div>
+						</div>
+						<div class="col-12 col-sm-6">
+							<div class="sb-auth-field">
+								<i class="bi bi-person-vcard sb-auth-field-icon" aria-hidden="true"></i>
+								<input type="text" id="regApellidos" th:field="*{apellidos}"
+									class="sb-auth-input form-control pe-2" placeholder="Apellidos" maxlength="150"
+									autocomplete="family-name" />
+							</div>
+						</div>
+					</div>
 
-                <div>
-                    <div class="sb-auth-field">
-                        <i class="bi bi-envelope-fill sb-auth-field-icon" aria-hidden="true"></i>
-                        <input type="email"
-                               id="regEmail"
-                               th:field="*{email}"
-                               class="sb-auth-input form-control pe-3"
-                               th:classappend="${#fields.hasErrors('email')} ? 'is-invalid'"
-                               placeholder="Correo electrónico *"
-                               maxlength="255"
-                               autocomplete="email"
-                               required/>
-                    </div>
-                    <div class="invalid-feedback d-block small" th:if="${#fields.hasErrors('email')}" th:errors="*{email}">Error</div>
-                </div>
+					<div>
+						<div class="sb-auth-field">
+							<i class="bi bi-envelope-fill sb-auth-field-icon" aria-hidden="true"></i>
+							<input type="email" id="regEmail" th:field="*{email}"
+								class="sb-auth-input form-control pe-3"
+								th:classappend="${#fields.hasErrors('email')} ? 'is-invalid'"
+								placeholder="Correo electrónico *" maxlength="255" autocomplete="email" required />
+						</div>
+						<div class="invalid-feedback d-block small" th:if="${#fields.hasErrors('email')}"
+							th:errors="*{email}">Error</div>
+					</div>
 
-                <div>
-                    <div class="sb-auth-field">
-                        <i class="bi bi-lock-fill sb-auth-field-icon" aria-hidden="true"></i>
-                        <input type="password"
-                               id="regPassword"
-                               th:field="*{password}"
-                               class="sb-auth-input sb-auth-input-pass form-control"
-                               th:classappend="${#fields.hasErrors('password')} ? 'is-invalid'"
-                               placeholder="Contraseña (mín. 8 caracteres) *"
-                               minlength="8"
-                               maxlength="100"
-                               data-min-chars="8"
-                               autocomplete="new-password"
-                               required/>
-                        <button type="button"
-                                class="sb-auth-eye-btn"
-                                data-toggle-password="regPassword"
-                                aria-label="Mostrar u ocultar contraseña"
-                                aria-pressed="false">
-                            <i class="bi bi-eye-slash-fill" aria-hidden="true"></i>
-                        </button>
-                    </div>
-                    <div class="invalid-feedback d-block small" th:if="${#fields.hasErrors('password')}" th:errors="*{password}">Error</div>
-                </div>
+					<div>
+						<div class="sb-auth-field">
+							<i class="bi bi-lock-fill sb-auth-field-icon" aria-hidden="true"></i>
+							<input type="password" id="regPassword" th:field="*{password}"
+								class="sb-auth-input sb-auth-input-pass form-control"
+								th:classappend="${#fields.hasErrors('password')} ? 'is-invalid'"
+								placeholder="Contraseña (mín. 8 caracteres) *" minlength="8" maxlength="100"
+								data-min-chars="8" autocomplete="new-password" required />
+							<button type="button" class="sb-auth-eye-btn" data-toggle-password="regPassword"
+								aria-label="Mostrar u ocultar contraseña" aria-pressed="false">
+								<i class="bi bi-eye-slash-fill" aria-hidden="true"></i>
+							</button>
+						</div>
+						<div class="invalid-feedback d-block small" th:if="${#fields.hasErrors('password')}"
+							th:errors="*{password}">Error</div>
+					</div>
 
-                <button type="submit" class="sb-auth-cta mt-2" data-magnetic data-magnetic-strength="0.12">
-                    Crear cuenta
-                </button>
-            </form>
+					<button type="submit" class="sb-auth-cta mt-2" data-magnetic data-magnetic-strength="0.12">
+						Crear cuenta
+					</button>
+				</form>
 
-            <div class="text-center mt-3">
-                <span class="small text-secondary">¿Ya tienes cuenta?</span>
-                <a href="/login" class="small sb-auth-link ms-1" data-switch-auth="login">Inicia sesión</a>
-            </div>
-        </div>
-    </section>
-</main>
+				<div class="text-center mt-3">
+					<span class="small text-secondary">¿Ya tienes cuenta?</span>
+					<a href="/login" class="small sb-auth-link ms-1" data-switch-auth="login">Inicia sesión</a>
+				</div>
+			</div>
+		</section>
+	</main>
 
-<!-- Isla flotante inferior (Logo + Tema + Sonido + Ayuda) -->
-<div th:replace="~{fragments/layout :: dock('Acceso', false, false)}"></div>
+	<!-- Isla flotante inferior (Logo + Tema + Sonido + Ayuda) -->
+	<div th:replace="~{fragments/layout :: dock('Acceso', false, false)}"></div>
 
-<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+	<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 </body>
+
 </html>

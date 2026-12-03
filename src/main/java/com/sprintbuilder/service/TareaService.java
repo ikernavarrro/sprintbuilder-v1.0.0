@@ -32,6 +32,7 @@ import com.sprintbuilder.repository.TablerosFasesRepository;
 import com.sprintbuilder.repository.TareaRepository;
 import com.sprintbuilder.repository.UsuarioEquipoRepository;
 import com.sprintbuilder.repository.UsuarioRepository;
+import com.sprintbuilder.repository.MensajeRepository;
 
 @Service
 public class TareaService {
@@ -44,6 +45,7 @@ public class TareaService {
     private final TablerosFasesRepository tablerosFasesRepository;
     private final UsuarioEquipoRepository usuarioEquipoRepository;
     private final NotificacionRepository notificacionRepository;
+    private final MensajeRepository mensajeRepository;
     private final TareaMapper tareaMapper;
 
     public TareaService(
@@ -55,6 +57,7 @@ public class TareaService {
             TablerosFasesRepository tablerosFasesRepository,
             UsuarioEquipoRepository usuarioEquipoRepository,
             NotificacionRepository notificacionRepository,
+            MensajeRepository mensajeRepository,
             TareaMapper tareaMapper) {
         this.tareaRepository = tareaRepository;
         this.grupoTareaRepository = grupoTareaRepository;
@@ -64,6 +67,7 @@ public class TareaService {
         this.tablerosFasesRepository = tablerosFasesRepository;
         this.usuarioEquipoRepository = usuarioEquipoRepository;
         this.notificacionRepository = notificacionRepository;
+        this.mensajeRepository = mensajeRepository;
         this.tareaMapper = tareaMapper;
     }
 
@@ -102,7 +106,6 @@ public class TareaService {
         return tareaMapper.toResponseDTOList(tareaRepository.findByUsuarioAsignadoIdOrderByFechaLimiteAsc(idUsuarioAsignado));
     }
 
-    // Crea una tarea aplicando validaciones de tablero, fase, límite WIP y regla de subtareas (máx. 1 nivel y misma fase que padre)
     @Transactional
     public TareaResponseDTO crear(TareaRequestDTO dto) {
         GrupoTarea grupo = grupoTareaRepository.findById(dto.idGrupoTarea())
@@ -111,7 +114,6 @@ public class TareaService {
         List<Tablero> tablerosDelGrupo = obtenerTablerosDelGrupoYValidarAbiertos(grupo.getId());
         Tarea padre = resolverYValidarTareaPadre(null, dto.idTareaPadre(), grupo.getId());
 
-        // Si es subtarea, hereda obligatoriamente la fase de su tarea padre
         Fase fase = (padre != null)
             ? padre.getFase()
             : faseRepository.findById(dto.idFase())
@@ -151,7 +153,6 @@ public class TareaService {
         return tareaMapper.toResponseDTO(guardada);
     }
 
-    // Actualiza una tarea manteniendo sincronizada la fase entre tarea padre y sus subtareas
     @Transactional
     public TareaResponseDTO actualizar(Long id, TareaRequestDTO dto) {
         Tarea tarea = buscarEntidadPorId(id);
@@ -169,7 +170,6 @@ public class TareaService {
         List<Tablero> tablerosDestino = obtenerTablerosDelGrupoYValidarAbiertos(nuevoGrupo.getId());
         Tarea nuevoPadre = resolverYValidarTareaPadre(id, dto.idTareaPadre(), nuevoGrupo.getId());
 
-        // Si es subtarea, permanece siempre en la fase de su tarea padre
         Fase nuevaFase = (nuevoPadre != null)
             ? nuevoPadre.getFase()
             : faseRepository.findById(dto.idFase())
@@ -224,7 +224,6 @@ public class TareaService {
         return tareaMapper.toResponseDTO(guardada);
     }
 
-    // Mueve una tarea de columna en el Kanban validando WIP y arrastrando la fase de sus subtareas
     @Transactional
     public TareaResponseDTO moverAFase(Long idTarea, Long idNuevaFase, Integer nuevoOrden) {
         Tarea tarea = buscarEntidadPorId(idTarea);
@@ -280,6 +279,7 @@ public class TareaService {
         return tareaMapper.toResponseDTO(tareaRepository.save(tarea));
     }
 
+    // Elimina primero todas las subtareas dependientes para evitar fallos de clave foránea
     @Transactional
     public void eliminar(Long idTarea) {
         Tarea tarea = buscarEntidadPorId(idTarea);
@@ -288,9 +288,19 @@ public class TareaService {
         Long idGrupo = tarea.getGrupoTarea().getId();
         Long idFase = tarea.getFase().getId();
 
+        eliminarConSubtareas(tarea);
+        compactarOrdenCelda(idGrupo, idFase);
+    }
+
+    private void eliminarConSubtareas(Tarea tarea) {
+        List<Tarea> subtareas = tareaRepository.findByTareaPadreIdOrderByOrdenAsc(tarea.getId());
+        for (Tarea sub : subtareas) {
+            eliminarConSubtareas(sub);
+        }
+        // Desvincula la tarea de cualquier mensaje del chat antes de eliminarla
+        mensajeRepository.desvincularTarea(tarea.getId());
         tareaRepository.delete(tarea);
         tareaRepository.flush();
-        compactarOrdenCelda(idGrupo, idFase);
     }
 
     private void sincronizarFaseSubtareas(Tarea padre, Fase nuevaFase) {
@@ -364,7 +374,6 @@ public class TareaService {
         return usuario;
     }
 
-    // Valida jerarquía de un solo nivel: prohíbe crear subtareas dentro de otra subtarea
     private Tarea resolverYValidarTareaPadre(Long idTareaActual, Long idTareaPadre, Long idGrupoTarea) {
         if (idTareaPadre == null) {
             return null;
