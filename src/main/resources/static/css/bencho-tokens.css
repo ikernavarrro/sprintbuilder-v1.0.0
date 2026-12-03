@@ -1,0 +1,133 @@
+/* ==========================================================================
+   SprintBuilder — Design Tokens Oficiales (Paleta WCAG AA/AAA + Bencho)
+   Modo Claro y Modo Oscuro sincronizados con Bootstrap 5.3
+   ========================================================================== */
+
+:root,
+[data-theme="light"],
+[data-bs-theme="light"] {
+    color-scheme: light;
+
+    /* Tipografía */
+    --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+
+    /* 1. Paleta Primaria de Marca (Logo SprintBuilder) */
+    --brand-dark: #1A5296;
+    --brand-dark-rgb: 26, 82, 150;
+    --brand-base: #4385C6;
+    --brand-base-rgb: 67, 133, 198;
+    --brand-light: #95CAF5;
+    --brand-light-rgb: 149, 202, 245;
+
+    /* 2. Neutros y Superficies — Light Mode */
+    --ink: #0F172A;
+    --ink-rgb: 15, 23, 42;
+    --ink-muted: #475569;
+    --fill-canvas: #F8FAFC;
+    --fill-slab: #FFFFFF;
+    --fill-slab-subtle: #F1F5F9;
+    --fill-glass: rgba(255, 255, 255, 0.80);
+    --fill-dock: rgba(255, 255, 255, 0.78);
+    --border-hairline: #E2E8F0;
+    --border-strong: #CBD5E1;
+
+    /* 3. Semánticos */
+    --ok: #10B981;
+    --ok-soft: #D1FAE5;
+    --ok-ink: #065F46;
+    --danger: #EF4444;
+    --danger-soft: #FEE2E2;
+    --danger-ink: #991B1B;
+    --warn: #F59E0B;
+    --warn-soft: #FEF3C7;
+    --warn-ink: #92400E;
+    --info: #0EA5E9;
+    --info-soft: #E0F2FE;
+    --info-ink: #075985;
+
+    /* Alias de acción y física Bencho */
+    --accent: var(--brand-base);
+    --accent-cta: var(--brand-dark);
+    --accent-rgb: var(--brand-base-rgb);
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-sm: 0 4px 16px rgba(15, 23, 42, 0.06);
+    --shadow-md: 0 14px 32px rgba(15, 23, 42, 0.10);
+    --shadow-lg: 0 24px 56px rgba(15, 23, 42, 0.16);
+    --shadow-drag: 0 26px 48px rgba(26, 82, 150, 0.24), 0 8px 18px rgba(15, 23, 42, 0.14);
+    --shadow-dock: 0 20px 44px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-lg: 18px;
+    --radius-xl: 24px;
+    --radius-pill: 999px;
+    --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --elastic-ease: cubic-bezier(0.34, 1.45, 0.64, 1);
+
+    /* Sincronización con Bootstrap 5.3 */
+    --bs-font-sans-serif: var(--font-ui);
+    --bs-body-font-family: var(--font-ui);
+    --bs-body-color: var(--ink);
+    --bs-body-bg: var(--fill-canvas);
+    --bs-secondary-color: var(--ink-muted);
+    --bs-card-bg: var(--fill-slab);
+    --bs-card-border-color: var(--border-hairline);
+    --bs-border-color: var(--border-hairline);
+    --bs-primary: var(--brand-base);
+    --bs-primary-rgb: var(--brand-base-rgb);
+    --bs-link-color: var(--brand-dark);
+    --bs-link-hover-color: var(--brand-base);
+}
+
+[data-theme="dark"],
+[data-bs-theme="dark"] {
+    color-scheme: dark;
+
+    /* Neutros y Superficies — Dark Mode oficial */
+    --ink: #F8FAFC;
+    --ink-rgb: 248, 250, 252;
+    --ink-muted: #94A3B8;
+    --fill-canvas: #0F172A;
+    --fill-slab: #1E293B;
+    --fill-slab-subtle: #162032;
+    --fill-glass: rgba(30, 41, 59, 0.84);
+    --fill-dock: rgba(15, 23, 42, 0.78);
+    --border-hairline: #334155;
+    --border-strong: #475569;
+
+    /* Semánticos adaptados con contraste AAA sobre #1E293B */
+    --ok: #10B981;
+    --ok-soft: rgba(16, 185, 129, 0.16);
+    --ok-ink: #6EE7B7;
+    --danger: #EF4444;
+    --danger-soft: rgba(239, 68, 68, 0.18);
+    --danger-ink: #FCA5A5;
+    --warn: #F59E0B;
+    --warn-soft: rgba(245, 158, 11, 0.18);
+    --warn-ink: #FCD34D;
+    --info: #0EA5E9;
+    --info-soft: rgba(14, 165, 233, 0.18);
+    --info-ink: #7DD3FC;
+
+    --accent: var(--brand-light);
+    --accent-cta: var(--brand-base);
+    --accent-rgb: var(--brand-light-rgb);
+
+    --shadow-xs: 0 1px 2px rgba(2, 6, 23, 0.45);
+    --shadow-sm: 0 6px 20px rgba(2, 6, 23, 0.42);
+    --shadow-md: 0 16px 36px rgba(2, 6, 23, 0.56);
+    --shadow-lg: 0 26px 64px rgba(2, 6, 23, 0.72);
+    --shadow-drag: 0 28px 54px rgba(2, 6, 23, 0.78), 0 0 0 1px rgba(149, 202, 245, 0.45);
+    --shadow-dock: 0 22px 48px rgba(2, 6, 23, 0.72), 0 2px 10px rgba(2, 6, 23, 0.50), inset 0 1px 0 rgba(248, 250, 252, 0.12);
+
+    --bs-body-color: var(--ink);
+    --bs-body-bg: var(--fill-canvas);
+    --bs-secondary-color: var(--ink-muted);
+    --bs-card-bg: var(--fill-slab);
+    --bs-card-border-color: var(--border-hairline);
+    --bs-border-color: var(--border-hairline);
+    --bs-primary: var(--brand-base);
+    --bs-primary-rgb: var(--brand-base-rgb);
+    --bs-link-color: var(--brand-light);
+    --bs-link-hover-color: #FFFFFF;
+}

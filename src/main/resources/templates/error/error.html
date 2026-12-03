@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es"
+      data-theme="light"
+      data-bs-theme="light"
+      xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Error')}"></head>
+<body class="d-flex flex-column min-vh-100">
+
+<!-- Fondo animado fluido global -->
+<div th:replace="~{fragments/layout :: ambientBackdrop}"></div>
+
+<main class="flex-grow-1 d-flex align-items-center justify-content-center p-4">
+    <div class="sb-slab p-4 p-md-5 text-center" style="max-width: 460px; width: 100%;" data-bencho-reveal>
+        <div class="sb-brand-mark mx-auto mb-3" style="width: 52px; height: 52px; border-radius: 14px; font-size: 1.4rem;">
+            <i class="bi bi-compass"></i>
+        </div>
+        <div class="display-4 fw-bold mb-1"
+             th:text="${codigoError != null ? codigoError : 404}">404</div>
+        <h1 class="h5 fw-semibold mb-2"
+            th:text="${tituloError != null ? tituloError : 'Recurso no encontrado'}">Recurso no encontrado</h1>
+        <p class="small text-secondary mb-4"
+           th:text="${mensajeError != null ? mensajeError : 'El recurso solicitado no existe o no tienes permiso para verlo.'}">
+            El recurso solicitado no existe o no tienes permiso para verlo.
+        </p>
+        <div class="d-flex justify-content-center gap-2">
+            <a th:href="@{/}" href="/" class="btn btn-bencho-primary btn-sm px-4" data-magnetic>
+                <i class="bi bi-house-door me-1"></i>Volver al inicio
+            </a>
+        </div>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

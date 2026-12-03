@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="es"
+      data-theme="light"
+      data-bs-theme="light"
+      xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Administración de Usuarios')}"></head>
+<body class="sb-has-dock sb-app-loading d-flex flex-column min-vh-100">
+
+<!-- Fondo animado fluido global -->
+<div th:replace="~{fragments/layout :: ambientBackdrop}"></div>
+
+<!-- Loader Skeleton Pro -->
+<div th:replace="~{fragments/layout :: pageLoader('Cargando administración...')}"></div>
+
+<div class="sb-app-stage d-flex flex-column flex-grow-1">
+
+    <!-- Alertas flash -->
+    <div th:replace="~{fragments/layout :: flashAlerts}"></div>
+
+    <main class="container-fluid px-3 px-lg-4 py-3 flex-grow-1 d-flex flex-column gap-3">
+
+        <!-- Cabecera Ejecutiva Admin -->
+        <section class="sb-slab p-3 p-md-4" data-bencho-reveal>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="sb-brand-mark" style="width: 42px; height: 42px; border-radius: 13px; font-size: 1.05rem;">
+                        <i class="bi bi-shield-lock-fill"></i>
+                    </span>
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <h1 class="h5 fw-bold mb-0">Administración de Usuarios</h1>
+                            <span class="sb-pill-badge badge-prioridad-URGENTE">
+                                <i class="bi bi-key-fill"></i>Control de acceso
+                            </span>
+                        </div>
+                        <p class="small text-secondary mb-0 mt-1">
+                            Gestiona altas, roles del sistema, proveedores de autenticación y estado de las cuentas.
+                        </p>
+                    </div>
+                </div>
+
+                <button type="button"
+                        class="btn btn-bencho-primary px-4 py-2 d-inline-flex align-items-center gap-2"
+                        data-bs-toggle="modal"
+                        data-bs-target="#sbNuevoUsuarioModal"
+                        data-magnetic>
+                    <i class="bi bi-person-plus-fill"></i>
+                    <span>Nuevo usuario</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Tarjetas KPI de Métricas del Directorio -->
+        <section class="sb-admin-kpi-grid" data-bencho-reveal>
+            <article class="sb-admin-kpi-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span class="sb-stat-kpi-label">Total cuentas</span>
+                    <span class="sb-stat-icon-pill sb-stat-icon-progress"><i class="bi bi-people-fill"></i></span>
+                </div>
+                <div class="sb-admin-kpi-value"
+                     data-rolling-counter="5"
+                     th:attr="data-rolling-counter=${totalUsuarios != null ? totalUsuarios : 0}"
+                     th:text="${totalUsuarios != null ? totalUsuarios : 0}">5</div>
+                <span class="small text-secondary">Registradas en plataforma</span>
+            </article>
+
+            <article class="sb-admin-kpi-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span class="sb-stat-kpi-label">Cuentas activas</span>
+                    <span class="sb-stat-icon-pill sb-stat-icon-done"><i class="bi bi-check-circle-fill"></i></span>
+                </div>
+                <div class="sb-admin-kpi-value text-success"
+                     data-rolling-counter="5"
+                     th:attr="data-rolling-counter=${usuariosActivos != null ? usuariosActivos : 0}"
+                     th:text="${usuariosActivos != null ? usuariosActivos : 0}">5</div>
+                <span class="small text-secondary">Con acceso habilitado</span>
+            </article>
+
+            <article class="sb-admin-kpi-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span class="sb-stat-kpi-label">Desactivadas</span>
+                    <span class="sb-stat-icon-pill sb-stat-icon-blocked"><i class="bi bi-slash-circle-fill"></i></span>
+                </div>
+                <div class="sb-admin-kpi-value"
+                     data-rolling-counter="0"
+                     th:attr="data-rolling-counter=${usuariosInactivos != null ? usuariosInactivos : 0}"
+                     th:text="${usuariosInactivos != null ? usuariosInactivos : 0}">0</div>
+                <span class="small text-secondary">Acceso suspendido</span>
+            </article>
+
+            <article class="sb-admin-kpi-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span class="sb-stat-kpi-label">Vinculadas OAuth2</span>
+                    <span class="sb-stat-icon-pill sb-stat-icon-urgent"><i class="bi bi-google"></i></span>
+                </div>
+                <div class="sb-admin-kpi-value"
+                     data-rolling-counter="0"
+                     th:attr="data-rolling-counter=${usuariosGoogle != null ? usuariosGoogle : 0}"
+                     th:text="${usuariosGoogle != null ? usuariosGoogle : 0}">0</div>
+                <span class="small text-secondary">Google / Híbridas</span>
+            </article>
+        </section>
+
+        <!-- Barra de filtros rápida con tabs de estado + búsqueda + rol -->
+        <section class="sb-filter-bar" data-bencho-reveal>
+            <form th:action="@{/usuarios}" method="get" class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <!-- Píldoras rápidas de estado -->
+                <div class="sb-segmented">
+                    <a th:href="@{/usuarios(q=${busqueda}, rol=${filtroRol})}"
+                       class="sb-segmented-btn text-decoration-none"
+                       th:classappend="${filtroEstado == null or #strings.isEmpty(filtroEstado) ? 'is-active' : ''}">Todos</a>
+                    <a th:href="@{/usuarios(q=${busqueda}, estado='activos', rol=${filtroRol})}"
+                       class="sb-segmented-btn text-decoration-none"
+                       th:classappend="${filtroEstado == 'activos' ? 'is-active' : ''}">Activos</a>
+                    <a th:href="@{/usuarios(q=${busqueda}, estado='inactivos', rol=${filtroRol})}"
+                       class="sb-segmented-btn text-decoration-none"
+                       th:classappend="${filtroEstado == 'inactivos' ? 'is-active' : ''}">Inactivos</a>
+                </div>
+
+                <!-- Buscador + Rol + Aplicar -->
+                <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 justify-content-md-end">
+                    <input type="hidden" name="estado" th:if="${filtroEstado != null and !#strings.isEmpty(filtroEstado)}" th:value="${filtroEstado}"/>
+
+                    <div class="sb-search-shell flex-grow-1" style="max-width: 340px;">
+                        <i class="bi bi-search sb-search-ico" aria-hidden="true"></i>
+                        <input type="search" name="q" th:value="${busqueda}" class="form-control form-control-sm" placeholder="Buscar por nombre o correo..." aria-label="Buscar usuario"/>
+                    </div>
+
+                    <select name="rol" class="form-select form-select-sm" style="width: auto; min-width: 155px;" aria-label="Filtrar por rol">
+                        <option value="">Rol: Todos</option>
+                        <option th:each="r : ${rolesSistema}" th:value="${r}" th:selected="${filtroRol == r}" th:text="${r}">USUARIO</option>
+                    </select>
+
+                    <button type="submit" class="btn btn-bencho-primary btn-sm px-3">Filtrar</button>
+
+                    <a th:if="${(busqueda != null and !#strings.isEmpty(busqueda)) or (filtroEstado != null and !#strings.isEmpty(filtroEstado)) or filtroRol != null}"
+                       th:href="@{/usuarios}"
+                       class="btn btn-bencho-secondary btn-sm px-2"
+                       title="Limpiar filtros">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                </div>
+            </form>
+        </section>
+
+        <!-- Directorio de Usuarios Pro -->
+        <section class="sb-slab overflow-hidden" data-bencho-reveal>
+            <div class="px-3 px-md-4 py-3 border-bottom d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <h2 class="h6 fw-semibold mb-0">Directorio de cuentas</h2>
+                    <span class="sb-pill-badge sb-slab-subtle text-secondary"
+                          th:text="${(usuarios != null ? #lists.size(usuarios) : 0) + ' mostrados'}">5 mostrados</span>
+                </div>
+                <span class="small text-secondary d-none d-sm-inline">
+                    <i class="bi bi-info-circle me-1"></i>Solo los usuarios con rol <strong>USUARIO</strong> pueden unirse a equipos.
+                </span>
+            </div>
+
+            <div th:if="${usuarios == null or #lists.isEmpty(usuarios)}" class="p-5 text-center text-secondary small">
+                <i class="bi bi-person-x fs-1 d-block mb-2 opacity-50"></i>
+                <p class="fw-medium mb-1">No se encontraron cuentas con los filtros actuales.</p>
+                <a th:href="@{/usuarios}" class="btn btn-bencho-secondary btn-sm mt-2">Restablecer búsqueda</a>
+            </div>
+
+            <div th:if="${usuarios != null and !#lists.isEmpty(usuarios)}" class="table-responsive">
+                <table class="table sb-admin-table align-middle mb-0 small">
+                    <thead>
+                        <tr>
+                            <th class="ps-4 py-3">Usuario</th>
+                            <th class="py-3">Rol de sistema</th>
+                            <th class="py-3">Autenticación</th>
+                            <th class="py-3">Estado</th>
+                            <th class="py-3 d-none lg-table-cell d-lg-table-cell">Último acceso</th>
+                            <th class="pe-4 py-3 text-end">Gestión</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="u : ${usuarios}" th:classappend="${!u.activo ? 'opacity-75' : ''}">
+                            <td class="ps-4 py-3">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="sb-avatar-ring">
+                                        <img th:if="${u.avatarUrl != null and !#strings.isEmpty(u.avatarUrl)}"
+                                             th:src="${u.avatarUrl}" th:alt="${u.nombre}" loading="lazy"
+                                             class="rounded-circle object-fit-cover" style="width: 38px; height: 38px;"/>
+                                        <span th:if="${u.avatarUrl == null or #strings.isEmpty(u.avatarUrl)}"
+                                              class="sb-avatar"
+                                              style="width: 38px; height: 38px;"
+                                              th:text="${#strings.toUpperCase(#strings.substring(u.nombre, 0, 1))}">U</span>
+                                        <span class="sb-avatar-status"
+                                              th:classappend="${u.activo ? 'is-on' : 'is-off'}"
+                                              th:title="${u.activo ? 'Cuenta activa' : 'Cuenta desactivada'}"></span>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="fw-semibold text-truncate"
+                                             th:text="${u.nombre + (u.apellidos != null and !#strings.isEmpty(u.apellidos) ? ' ' + u.apellidos : '')}">Usuario</div>
+                                        <div class="text-secondary text-truncate" style="font-size: 0.76rem;" th:text="${u.email}">email@sprintbuilder.com</div>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <td>
+                                <span class="sb-pill-badge"
+                                      th:classappend="${u.rolSistema.name() == 'ADMIN' ? 'badge-prioridad-URGENTE' : (u.rolSistema.name() == 'MODERADOR' ? 'badge-estado-ARCHIVADO' : 'badge-prioridad-BAJA')}">
+                                    <i class="bi"
+                                       th:classappend="${u.rolSistema.name() == 'ADMIN' ? 'bi-shield-fill' : (u.rolSistema.name() == 'MODERADOR' ? 'bi-binoculars-fill' : 'bi-person-fill')}"></i>
+                                    <span th:text="${u.rolSistema}">USUARIO</span>
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="sb-pill-badge sb-slab-subtle text-secondary">
+                                    <i class="bi"
+                                       th:classappend="${u.proveedor.name() == 'GOOGLE' ? 'bi-google' : (u.proveedor.name() == 'AMBOS' ? 'bi-link-45deg' : 'bi-key')}"></i>
+                                    <span th:text="${u.proveedor}">LOCAL</span>
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="sb-pill-badge" th:classappend="${u.activo ? 'badge-estado-ACTIVO' : 'badge-estado-INACTIVO'}"
+                                      th:text="${u.activo ? 'ACTIVO' : 'INACTIVO'}">ACTIVO</span>
+                            </td>
+
+                            <td class="text-secondary d-none d-lg-table-cell"
+                                th:text="${u.ultimoAcceso != null ? #temporals.format(u.ultimoAcceso, 'dd/MM/yyyy HH:mm') : 'Sin registro'}">Sin registro</td>
+
+                            <td class="pe-4 text-end">
+                                <span th:if="${usuarioActual != null and u.id == usuarioActual.id}"
+                                      class="sb-pill-badge sb-slab-subtle text-secondary">
+                                    <i class="bi bi-person-check-fill text-primary"></i>Tu sesión
+                                </span>
+
+                                <form th:if="${usuarioActual != null and u.id != usuarioActual.id and u.activo}"
+                                      th:action="@{/usuarios/{id}/desactivar(id=${u.id})}" method="post" class="d-inline m-0"
+                                      data-confirm="¿Desactivar esta cuenta? El usuario no podrá acceder hasta ser reactivado.">
+                                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                    <button type="submit" class="btn btn-bencho-danger btn-sm py-1 px-3">
+                                        <i class="bi bi-person-slash me-1"></i>Desactivar
+                                    </button>
+                                </form>
+
+                                <form th:if="${usuarioActual != null and u.id != usuarioActual.id and !u.activo}"
+                                      th:action="@{/usuarios/{id}/reactivar(id=${u.id})}" method="post" class="d-inline m-0">
+                                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                    <button type="submit" class="btn btn-bencho-primary btn-sm py-1 px-3">
+                                        <i class="bi bi-person-check me-1"></i>Reactivar
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<!-- Modal Crear Usuario Pro (con selector visual de rol) -->
+<div class="modal fade" id="sbNuevoUsuarioModal" tabindex="-1" aria-labelledby="sbNuevoUsuarioLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content sb-modal-glass">
+            <div class="modal-header">
+                <h2 class="modal-title fs-6 fw-semibold" id="sbNuevoUsuarioLabel">
+                    <i class="bi bi-person-plus-fill text-primary me-1"></i>Alta de nueva cuenta
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form th:action="@{/usuarios/crear}" th:object="${nuevoUsuarioForm}" method="post" class="needs-validation" novalidate>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <input type="hidden" th:field="*{proveedor}"/>
+
+                    <div class="row g-2">
+                        <div class="col-12 col-sm-6">
+                            <label for="admNombre" class="form-label small fw-semibold">Nombre *</label>
+                            <input type="text" id="admNombre" th:field="*{nombre}" class="form-control form-control-sm" maxlength="100" required/>
+                            <div class="invalid-feedback">El nombre es obligatorio.</div>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label for="admApellidos" class="form-label small fw-semibold">Apellidos</label>
+                            <input type="text" id="admApellidos" th:field="*{apellidos}" class="form-control form-control-sm" maxlength="150"/>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="admEmail" class="form-label small fw-semibold">Correo electrónico *</label>
+                        <input type="email" id="admEmail" th:field="*{email}" class="form-control form-control-sm" placeholder="usuario@sprintbuilder.com" maxlength="255" required/>
+                        <div class="invalid-feedback">Introduce un correo válido.</div>
+                    </div>
+
+                    <div>
+                        <label for="admPassword" class="form-label small fw-semibold">Contraseña inicial *</label>
+                        <input type="password" id="admPassword" th:field="*{password}" class="form-control form-control-sm"
+                               placeholder="Mínimo 8 caracteres" minlength="8" maxlength="100" data-min-chars="8" required/>
+                        <div class="invalid-feedback">Debe tener entre 8 y 100 caracteres.</div>
+                    </div>
+
+                    <!-- Selector visual de rol de sistema -->
+                    <div>
+                        <span class="form-label small fw-semibold d-block mb-2">Rol de sistema *</span>
+                        <div class="row g-2">
+                            <div class="col-4" th:each="r : ${rolesSistema}">
+                                <label class="sb-role-option">
+                                    <input type="radio" th:field="*{rolSistema}" th:value="${r}" required/>
+                                    <div class="sb-role-tile text-center">
+                                        <i class="bi fs-5 d-block mb-1 text-primary"
+                                           th:classappend="${r.name() == 'ADMIN' ? 'bi-shield-lock-fill' : (r.name() == 'MODERADOR' ? 'bi-binoculars-fill' : 'bi-kanban-fill')}"></i>
+                                        <div class="small fw-bold" th:text="${r}">USUARIO</div>
+                                        <div class="text-secondary" style="font-size: 0.65rem;"
+                                             th:text="${r.name() == 'ADMIN' ? 'Sistema' : (r.name() == 'MODERADOR' ? 'Supervisión' : 'Equipos')}">Equipos</div>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="admAvatar" class="form-label small fw-semibold">URL avatar <span class="fw-normal text-secondary">(opcional)</span></label>
+                        <input type="url" id="admAvatar" th:field="*{avatarUrl}" class="form-control form-control-sm" placeholder="https://..." maxlength="500"/>
+                        <div class="invalid-feedback">Introduce una URL válida.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-bencho-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-bencho-primary btn-sm px-4" data-magnetic>Crear cuenta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Isla flotante inferior Admin + Perfil + Confirmación -->
+<div th:replace="~{fragments/layout :: dock('Admin', false, false)}"></div>
+<div th:replace="~{fragments/layout :: modalPerfil}"></div>
+<div th:replace="~{fragments/layout :: modalConfirmacion}"></div>
+
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

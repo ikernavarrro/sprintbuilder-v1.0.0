@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="es"
+      data-theme="light"
+      data-bs-theme="light"
+      xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Workspace')}"></head>
+<body class="sb-has-dock sb-workspace-body d-flex flex-column min-vh-100"
+      th:classappend="${mostrarSelectorInicial ? 'sb-hub-open sb-hub-entering' : (param.tareaId == null and param.chat == null and param.notificaciones == null ? 'sb-app-loading' : '')}">
+
+<!-- Fondo animado fluido global (sin aros) -->
+<div th:replace="~{fragments/layout :: ambientBackdrop}"></div>
+
+<!-- Loader Skeleton Pro: solo al entrar directo a un tablero (nunca al abrir Espacios, tareas, chat o avisos) -->
+<th:block th:if="${!mostrarSelectorInicial and param.tareaId == null and param.chat == null and param.notificaciones == null}">
+    <div th:replace="~{fragments/layout :: pageLoader('Cargando tablero...')}"></div>
+</th:block>
+
+<!-- ======================================================================
+     SELECTOR VISUAL DE ESPACIOS (Abierto tras login sin tablero detrás)
+     ====================================================================== -->
+<div id="sbSpaceSelectorOverlay"
+     class="sb-hub-overlay"
+     th:attr="data-auto-open=${mostrarSelectorInicial}"
+     role="dialog"
+     aria-modal="true"
+     aria-hidden="true"
+     aria-labelledby="sbHubTitle">
+
+    <section class="sb-hub-card">
+        <header class="sb-hub-header">
+            <div class="d-flex align-items-center gap-3 min-w-0">
+                <span class="sb-brand-mark sb-brand-mark-logo" style="width: 42px; height: 42px; border-radius: 13px;">
+                    <img src="../../static/images/logo.png"
+                         th:src="@{/images/logo.png}"
+                         alt="SprintBuilder"
+                         class="sb-brand-logo-img d-none"
+                         data-logo-fallback="sbHubLogoFallback"/>
+                    <span id="sbHubLogoFallback">
+                        <svg width="22" height="22" viewBox="0 0 36 36" fill="none">
+                            <rect x="4" y="6" width="14" height="6" rx="3" fill="#95CAF5"/>
+                            <rect x="10" y="15" width="20" height="6" rx="3" fill="#4385C6"/>
+                            <rect x="16" y="24" width="16" height="6" rx="3" fill="#1A5296"/>
+                        </svg>
+                    </span>
+                </span>
+                <div class="min-w-0">
+                    <h2 id="sbHubTitle" class="h5 fw-bold mb-0 text-truncate"
+                        th:text="${usuarioActual != null ? 'Hola, ' + usuarioActual.nombre : 'Elige tu espacio de trabajo'}">
+                        Elige tu espacio de trabajo
+                    </h2>
+                    <p class="small text-secondary mb-0">Selecciona un equipo y entra directamente en su tablero Kanban.</p>
+                </div>
+            </div>
+
+            <button th:if="${tableroActivo != null}"
+                    type="button"
+                    id="btnCloseSpaceSelector"
+                    class="btn btn-bencho-secondary btn-sm px-3 flex-shrink-0"
+                    aria-label="Ir al tablero actual">
+                <i class="bi bi-arrow-right-circle me-1"></i>Tablero actual
+            </button>
+        </header>
+
+        <div class="sb-hub-body">
+            <!-- Columna izquierda: Equipos -->
+            <div class="d-flex flex-column gap-2">
+                <div class="d-flex align-items-center justify-content-between px-1 mb-1">
+                    <span class="sb-menu-header p-0">Tus equipos</span>
+                    <span class="small text-secondary fw-semibold"
+                          th:text="${misEquipos != null ? #lists.size(misEquipos) : 0}">1</span>
+                </div>
+
+                <div th:if="${misEquipos == null or #lists.isEmpty(misEquipos)}" class="sb-slab-subtle p-4 text-center small text-secondary">
+                    <i class="bi bi-people fs-3 d-block mb-1"></i>Aún no tienes equipos.
+                </div>
+
+                <button th:each="equipoItem : ${misEquipos}"
+                        type="button"
+                        class="sb-hub-team-btn"
+                        th:classappend="${equipoActivo != null and equipoItem.id == equipoActivo.id ? 'is-selected' : ''}"
+                        th:attr="data-hub-team-id=${equipoItem.id},
+                                 data-hub-team-manageable=${equiposGestionablesIds != null and equiposGestionablesIds.contains(equipoItem.id)},
+                                 data-hub-team-active=${equipoItem.estado.name() == 'ACTIVO'}">
+                    <div class="d-flex align-items-center gap-2 min-w-0">
+                        <span class="sb-ctx-icon">
+                            <img th:if="${equipoItem.logoUrl != null and !#strings.isEmpty(equipoItem.logoUrl)}"
+                                 th:src="${equipoItem.logoUrl}"
+                                 th:alt="${equipoItem.nombre}"
+                                 class="w-100 h-100 object-fit-cover"/>
+                            <span th:if="${equipoItem.logoUrl == null or #strings.isEmpty(equipoItem.logoUrl)}"
+                                  th:text="${#strings.toUpperCase(#strings.substring(equipoItem.nombre, 0, 1))}">E</span>
+                        </span>
+                        <div class="min-w-0">
+                            <div class="small fw-semibold text-truncate" th:text="${equipoItem.nombre}">Equipo 2</div>
+                            <div class="text-secondary" style="font-size: 0.7rem;"
+                                 th:text="${(conteoMiembrosPorEquipo != null and conteoMiembrosPorEquipo.containsKey(equipoItem.id) ? conteoMiembrosPorEquipo.get(equipoItem.id) : 0) + ' miembros · ' + (tablerosPorEquipo != null and tablerosPorEquipo.containsKey(equipoItem.id) ? #lists.size(tablerosPorEquipo.get(equipoItem.id)) : 0) + ' tableros'}">
+                                4 miembros · 1 tablero
+                            </div>
+                        </div>
+                    </div>
+                    <i class="bi bi-chevron-right text-secondary small flex-shrink-0"></i>
+                </button>
+
+                <button type="button"
+                        class="btn btn-bencho-secondary btn-sm w-100 mt-1 py-2"
+                        data-bs-toggle="modal"
+                        data-bs-target="#sbNuevoEquipoModal">
+                    <i class="bi bi-plus-circle me-1"></i>Crear nuevo equipo
+                </button>
+            </div>
+
+            <!-- Columna derecha: Tableros del equipo seleccionado -->
+            <div class="d-flex flex-column gap-2 min-w-0">
+                <div class="sb-menu-header p-0 px-1 mb-1">Tableros disponibles</div>
+
+                <div th:if="${misEquipos == null or #lists.isEmpty(misEquipos)}" class="sb-slab-subtle p-5 text-center small text-secondary my-auto">
+                    <i class="bi bi-kanban fs-2 d-block mb-2 opacity-50"></i>
+                    Crea tu primer equipo para empezar a organizar tableros Kanban.
+                </div>
+
+                <div th:each="equipoItem : ${misEquipos}"
+                     th:attr="data-hub-boards-for=${equipoItem.id}"
+                     th:classappend="${equipoActivo != null and equipoItem.id == equipoActivo.id ? '' : 'd-none'}">
+
+                    <div th:with="listaTableros=${tablerosPorEquipo != null ? tablerosPorEquipo.get(equipoItem.id) : null}">
+                        <div th:if="${listaTableros == null or #lists.isEmpty(listaTableros)}"
+                             class="sb-slab-subtle p-4 text-center small text-secondary">
+                            <i class="bi bi-kanban fs-2 d-block mb-2 opacity-50"></i>
+                            <p class="mb-2">Este equipo todavía no tiene tableros.</p>
+                            <div class="d-flex justify-content-center gap-2">
+                                <button th:if="${equiposGestionablesIds != null and equiposGestionablesIds.contains(equipoItem.id) and equipoItem.estado.name() == 'ACTIVO'}"
+                                        type="button"
+                                        class="btn btn-bencho-primary btn-sm px-3"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#sbNuevoTableroModal"
+                                        th:attr="data-set-board-team-id=${equipoItem.id}">
+                                    <i class="bi bi-plus-lg me-1"></i>Crear tablero
+                                </button>
+                                <a th:href="@{/workspace(equipoId=${equipoItem.id})}" class="btn btn-bencho-secondary btn-sm px-3">
+                                    Entrar al equipo
+                                </a>
+                            </div>
+                        </div>
+
+                        <div th:if="${listaTableros != null and !#lists.isEmpty(listaTableros)}" class="sb-hub-board-grid">
+                            <a th:each="tb : ${listaTableros}"
+                               th:href="@{/workspace(equipoId=${equipoItem.id}, tableroId=${tb.id})}"
+                               class="sb-hub-board-tile">
+                                <div>
+                                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                        <span class="sb-ctx-icon" style="width: 30px; height: 30px; border-radius: 9px; font-size: 0.82rem;">
+                                            <i class="bi bi-kanban-fill"></i>
+                                        </span>
+                                        <span class="sb-pill-badge"
+                                              th:classappend="'badge-estado-' + ${tb.estado}"
+                                              th:text="${tb.estado}">ACTIVO</span>
+                                    </div>
+                                    <h3 class="h6 fw-semibold mb-1 text-truncate" th:text="${tb.titulo}">Reto 03 - MVP</h3>
+                                    <p class="small text-secondary mb-0"
+                                       style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;"
+                                       th:text="${tb.descripcion != null and !#strings.isEmpty(tb.descripcion) ? tb.descripcion : 'Sin descripción'}">
+                                        Descripción del sprint.
+                                    </p>
+                                </div>
+
+                                <div class="d-flex align-items-center justify-content-between pt-2 border-top">
+                                    <span class="text-secondary" style="font-size: 0.7rem;"
+                                          th:text="${tb.fechaFin != null ? 'Hasta ' + #temporals.format(tb.fechaFin, 'dd/MM/yy') : 'Sin fecha fin'}">
+                                        Sin fecha fin
+                                    </span>
+                                    <span class="sb-hub-enter-pill">
+                                        <span>Abrir</span>
+                                        <i class="bi bi-arrow-right"></i>
+                                    </span>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="sb-hub-footer">
+            <span class="small text-secondary">
+                <i class="bi bi-lightning-charge-fill text-primary me-1"></i>
+                Abre este selector cuando quieras desde <strong>Espacios</strong> en el menú inferior.
+            </span>
+            <button th:if="${esGestorAlgunEquipo}"
+                    type="button"
+                    id="btnHubNewBoard"
+                    class="btn btn-bencho-primary btn-sm px-3"
+                    th:classappend="${!(esGestorEquipoActivo and equipoActivo != null and equipoActivo.estado.name() == 'ACTIVO') ? 'd-none' : ''}"
+                    data-bs-toggle="modal"
+                    data-bs-target="#sbNuevoTableroModal"
+                    th:attr="data-set-board-team-id=${equipoActivo != null ? equipoActivo.id : ''}">
+                <i class="bi bi-plus-lg me-1"></i>Nuevo tablero
+            </button>
+        </footer>
+    </section>
+</div>
+
+<!-- ======================================================================
+     ESCENARIO PRINCIPAL DEL WORKSPACE (Oculto cuando Espacios está abierto)
+     ====================================================================== -->
+<div class="sb-app-stage sb-workspace-main">
+
+    <!-- Alertas flash -->
+    <div th:replace="~{fragments/layout :: flashAlerts}"></div>
+
+    <main class="container-fluid px-3 px-lg-4 pt-3 flex-grow-1 d-flex flex-column sb-min-h-0">
+
+        <!-- ==============================================================
+             CABECERA CONTEXTUAL 100% RESPONSIVE + ESTADÍSTICAS FULL-SPACE
+             ============================================================== -->
+        <section class="sb-slab sb-header-bar p-3 mb-3 flex-shrink-0" data-bencho-reveal>
+            <div class="sb-header-layout">
+
+                <!-- Menús de Equipo y Tablero -->
+                <div class="sb-ctx-group">
+
+                    <!-- MENÚ EQUIPO -->
+                    <div class="dropdown" th:if="${equipoActivo != null}">
+                        <button type="button"
+                                class="sb-ctx-btn"
+                                data-bs-toggle="dropdown"
+                                aria-expanded="false"
+                                aria-label="Cambiar o gestionar equipo">
+                            <span class="sb-ctx-icon">
+                                <img th:if="${equipoActivo.logoUrl != null and !#strings.isEmpty(equipoActivo.logoUrl)}"
+                                     th:src="${equipoActivo.logoUrl}"
+                                     th:alt="${equipoActivo.nombre}"
+                                     class="w-100 h-100 object-fit-cover"/>
+                                <span th:if="${equipoActivo.logoUrl == null or #strings.isEmpty(equipoActivo.logoUrl)}"
+                                      th:text="${#strings.toUpperCase(#strings.substring(equipoActivo.nombre, 0, 1))}">E</span>
+                            </span>
+                            <span class="sb-ctx-meta">
+                                <span class="sb-ctx-kicker">Equipo</span>
+                                <span class="sb-ctx-value" th:text="${equipoActivo.nombre}">Equipo 2 - SprintBuilder</span>
+                            </span>
+                            <i class="bi bi-chevron-down sb-ctx-chevron" aria-hidden="true"></i>
+                        </button>
+
+                        <div class="dropdown-menu sb-menu-glass sb-ctx-menu">
+                            <div class="sb-menu-header">Tus equipos</div>
+                            <a th:each="equipoItem : ${misEquipos}"
+                               th:href="@{/workspace(equipoId=${equipoItem.id})}"
+                               class="dropdown-item justify-content-between"
+                               th:classappend="${equipoItem.id == equipoActivo.id ? 'is-selected' : ''}">
+                                <span class="d-inline-flex align-items-center gap-2 min-w-0">
+                                    <i class="bi" th:classappend="${equipoItem.id == equipoActivo.id ? 'bi-check2' : 'bi-people'}"></i>
+                                    <span class="text-truncate" th:text="${equipoItem.nombre}">Equipo</span>
+                                </span>
+                                <span class="badge rounded-pill text-bg-light text-dark opacity-75" style="font-size: 0.62rem;" th:text="${equipoItem.estado}">ACTIVO</span>
+                            </a>
+
+                            <hr class="dropdown-divider my-2"/>
+                            <div class="sb-menu-header">Gestión del equipo</div>
+
+                            <button type="button" class="dropdown-item" data-open-space-selector>
+                                <i class="bi bi-grid-fill text-primary"></i>
+                                <span>Selector visual de espacios</span>
+                            </button>
+
+                            <button type="button"
+                                    class="dropdown-item"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#sbGestionEquipoModal"
+                                    data-open-tab="#tabEquipoMiembros">
+                                <i class="bi bi-people-fill text-primary"></i>
+                                <span th:text="${esGestorEquipoActivo ? 'Miembros y roles' : 'Ver miembros'}">Miembros y roles</span>
+                            </button>
+
+                            <button th:if="${esGestorEquipoActivo}"
+                                    type="button"
+                                    class="dropdown-item"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#sbGestionEquipoModal"
+                                    data-open-tab="#tabEquipoAjustes">
+                                <i class="bi bi-gear-fill text-primary"></i>
+                                <span>Configurar equipo</span>
+                            </button>
+
+                            <button type="button"
+                                    class="dropdown-item fw-semibold"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#sbNuevoEquipoModal">
+                                <i class="bi bi-plus-circle-fill text-primary"></i>
+                                <span>Crear nuevo equipo</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <span class="sb-ctx-slash d-none d-md-inline" th:if="${equipoActivo != null}" aria-hidden="true">/</span>
+
+                    <!-- MENÚ TABLERO -->
+                    <div class="dropdown" th:if="${equipoActivo != null}">
+                        <button type="button"
+                                class="sb-ctx-btn"
+                                data-bs-toggle="dropdown"
+                                aria-expanded="false"
+                                aria-label="Cambiar o configurar tablero">
+                            <span class="sb-ctx-icon">
+                                <i class="bi bi-kanban-fill"></i>
+                            </span>
+                            <span class="sb-ctx-meta">
+                                <span class="sb-ctx-kicker">Tablero</span>
+                                <span class="sb-ctx-value"
+                                      th:text="${tableroActivo != null ? tableroActivo.titulo : 'Sin tablero'}">Reto 03 - MVP</span>
+                            </span>
+                            <i class="bi bi-chevron-down sb-ctx-chevron" aria-hidden="true"></i>
+                        </button>
+
+                        <div class="dropdown-menu dropdown-menu-end dropdown-menu-md-start sb-menu-glass sb-ctx-menu">
+                            <div class="sb-menu-header">Tableros del equipo</div>
+
+                            <div th:if="${tablerosEquipo == null or #lists.isEmpty(tablerosEquipo)}" class="px-3 py-2 small text-secondary">
+                                Todavía no hay tableros creados.
+                            </div>
+
+                            <a th:each="tb : ${tablerosEquipo}"
+                               th:href="@{/workspace(equipoId=${equipoActivo.id}, tableroId=${tb.id})}"
+                               class="dropdown-item justify-content-between"
+                               th:classappend="${tableroActivo != null and tb.id == tableroActivo.id ? 'is-selected' : ''}">
+                                <span class="d-inline-flex align-items-center gap-2 min-w-0">
+                                    <i class="bi" th:classappend="${tableroActivo != null and tb.id == tableroActivo.id ? 'bi-check2' : 'bi-kanban'}"></i>
+                                    <span class="text-truncate" th:text="${tb.titulo}">Tablero</span>
+                                </span>
+                                <span class="badge rounded-pill text-bg-light text-dark opacity-75" style="font-size: 0.62rem;" th:text="${tb.estado}">ACTIVO</span>
+                            </a>
+
+                            <th:block th:if="${esGestorEquipoActivo}">
+                                <hr class="dropdown-divider my-2"/>
+                                <div class="sb-menu-header">Configuración del tablero</div>
+
+                                <button th:if="${tableroActivo != null}"
+                                        type="button"
+                                        class="dropdown-item"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#sbGestionTableroModal"
+                                        data-open-tab="#tabTbGeneral">
+                                    <i class="bi bi-sliders text-primary"></i>
+                                    <span>Ajustes generales y estado</span>
+                                </button>
+
+                                <button th:if="${tableroActivo != null and tableroActivo.estado.name() == 'ACTIVO'}"
+                                        type="button"
+                                        class="dropdown-item"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#sbGestionTableroModal"
+                                        data-open-tab="#tabTbColumnas">
+                                    <i class="bi bi-layout-three-columns text-primary"></i>
+                                    <span>Columnas y límites WIP</span>
+                                </button>
+
+                                <button th:if="${equipoActivo.estado.name() == 'ACTIVO'}"
+                                        type="button"
+                                        class="dropdown-item fw-semibold"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#sbNuevoTableroModal"
+                                        th:attr="data-set-board-team-id=${equipoActivo.id}">
+                                    <i class="bi bi-plus-circle-fill text-primary"></i>
+                                    <span>Crear nuevo tablero</span>
+                                </button>
+                            </th:block>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Estadísticas full-space ultra-responsive -->
+                <div th:if="${tableroActivo != null}" class="sb-stats-deck" aria-label="Estadísticas del tablero">
+                    <div class="sb-stat-tile">
+                        <span class="sb-stat-icon-pill sb-stat-icon-progress" aria-hidden="true">
+                            <i class="bi bi-graph-up-arrow"></i>
+                        </span>
+                        <div class="sb-stat-kpi">
+                            <div class="sb-stat-kpi-head">
+                                <span class="sb-stat-kpi-label">Progreso</span>
+                                <strong id="sbStatPct" class="sb-stat-kpi-val">0%</strong>
+                            </div>
+                            <span class="sb-stat-kpi-bar" aria-hidden="true">
+                                <span id="sbStatProgressBar" class="sb-mini-bar-fill"></span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="sb-stat-tile">
+                        <span class="sb-stat-icon-pill sb-stat-icon-done" aria-hidden="true">
+                            <i class="bi bi-check2-circle"></i>
+                        </span>
+                        <div class="sb-stat-kpi">
+                            <span class="sb-stat-kpi-label">Completadas</span>
+                            <strong id="sbStatDoneTotal" class="sb-stat-kpi-val">0/0</strong>
+                        </div>
+                    </div>
+
+                    <div class="sb-stat-tile">
+                        <span class="sb-stat-icon-pill sb-stat-icon-urgent" aria-hidden="true">
+                            <i class="bi bi-fire"></i>
+                        </span>
+                        <div class="sb-stat-kpi">
+                            <span class="sb-stat-kpi-label">Urgentes</span>
+                            <strong id="sbStatUrgent" class="sb-stat-kpi-val">0</strong>
+                        </div>
+                    </div>
+
+                    <div class="sb-stat-tile">
+                        <span class="sb-stat-icon-pill sb-stat-icon-blocked" aria-hidden="true">
+                            <i class="bi bi-slash-circle"></i>
+                        </span>
+                        <div class="sb-stat-kpi">
+                            <span class="sb-stat-kpi-label">Bloqueadas</span>
+                            <strong id="sbStatBlocked" class="sb-stat-kpi-val">0</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CTA Analítica + Nueva Tarea -->
+                <div class="sb-header-cta gap-2" th:if="${tableroActivo != null}">
+                    <button type="button"
+                            class="btn btn-bencho-secondary btn-sm px-3 py-2 d-inline-flex align-items-center gap-1"
+                            data-bs-toggle="modal"
+                            data-bs-target="#sbEstadisticasModal"
+                            data-magnetic
+                            title="Ver gráficos y métricas detalladas del tablero">
+                        <i class="bi bi-bar-chart-line-fill text-primary"></i>
+                        <span>Analítica</span>
+                    </button>
+
+                    <button th:if="${tableroActivo.estado.name() == 'ACTIVO' and gruposDetalle != null and !#lists.isEmpty(gruposDetalle) and fases != null and !#lists.isEmpty(fases)}"
+                            type="button"
+                            class="btn btn-bencho-primary btn-sm px-3 py-2 d-inline-flex align-items-center gap-1"
+                            data-bs-toggle="modal"
+                            data-bs-target="#sbNuevaTareaModal"
+                            data-magnetic>
+                        <i class="bi bi-plus-lg"></i>
+                        <span>Nueva tarea</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Estado vacío: sin equipos -->
+        <section th:if="${equipoActivo == null}" class="sb-slab p-5 text-center my-auto" data-bencho-reveal>
+            <i class="bi bi-people fs-1 text-secondary d-block mb-2"></i>
+            <h1 class="h5 fw-semibold mb-1">Aún no perteneces a ningún equipo</h1>
+            <p class="small text-secondary mb-3">Crea tu propio equipo para invitar compañeros y gestionar tableros Kanban.</p>
+            <button type="button" class="btn btn-bencho-primary btn-sm px-4" data-bs-toggle="modal" data-bs-target="#sbNuevoEquipoModal" data-magnetic>
+                <i class="bi bi-plus-lg me-1"></i>Crear mi primer equipo
+            </button>
+        </section>
+
+        <!-- Estado vacío: sin tableros -->
+        <section th:if="${equipoActivo != null and tableroActivo == null}" class="sb-slab p-5 text-center my-auto" data-bencho-reveal>
+            <i class="bi bi-kanban fs-1 text-secondary d-block mb-2"></i>
+            <h1 class="h5 fw-semibold mb-1" th:text="'Sin tableros en ' + ${equipoActivo.nombre}">Sin tableros</h1>
+            <p class="small text-secondary mb-3">Crea un tablero con plantilla Kanban o desde cero para empezar.</p>
+            <button th:if="${esGestorEquipoActivo and equipoActivo.estado.name() == 'ACTIVO'}"
+                    type="button" class="btn btn-bencho-primary btn-sm px-4"
+                    data-bs-toggle="modal"
+                    data-bs-target="#sbNuevoTableroModal"
+                    th:attr="data-set-board-team-id=${equipoActivo.id}"
+                    data-magnetic>
+                <i class="bi bi-plus-lg me-1"></i>Crear tablero
+            </button>
+        </section>
+
+        <!-- ==============================================================
+             TABLERO KANBAN FULL-SCREEN + BUSCADOR 50% + GRUPOS + SUBTAREAS
+             ============================================================== -->
+        <section th:if="${tableroActivo != null}" class="sb-kanban-stage">
+            <div th:if="${tableroActivo.estado.name() == 'CERRADO'}"
+                 class="alert alert-warning sb-alert py-2 px-3 small justify-content-between mb-3 flex-shrink-0"
+                 role="status">
+                <span><i class="bi bi-lock-fill me-1"></i>Este tablero está <strong>CERRADO</strong> (modo solo lectura).</span>
+                <form th:if="${esGestorEquipoActivo}" th:action="@{/tableros/{id}/reabrir(id=${tableroActivo.id})}" method="post" class="m-0">
+                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <button type="submit" class="btn btn-bencho-primary btn-sm py-0 px-2">Reabrir</button>
+                </form>
+            </div>
+
+            <div th:if="${esGestorEquipoActivo and tableroActivo.estado.name() == 'ACTIVO' and (gruposDetalle == null or #lists.isEmpty(gruposDetalle))}"
+                 class="alert alert-info sb-alert py-2 px-3 small justify-content-between mb-3 flex-shrink-0">
+                <span><i class="bi bi-info-circle me-1"></i>Añade al menos un grupo de tareas desde <strong>Grupos</strong> para crear tareas.</span>
+                <button type="button" class="btn btn-bencho-primary btn-sm py-0 px-2"
+                        data-bs-toggle="modal" data-bs-target="#sbGestionTableroModal" data-open-tab="#tabTbGrupos">
+                    Configurar
+                </button>
+            </div>
+
+            <!-- Barra de búsqueda (50% en PC, responsive en móvil) + Menú de Grupos + Filtros + Orden -->
+            <div class="sb-filter-bar mb-3 flex-shrink-0">
+                <div class="sb-toolbar-row">
+
+                    <div class="sb-search-shell sb-search-half">
+                        <i class="bi bi-search sb-search-ico" aria-hidden="true"></i>
+                        <input type="search"
+                               id="kanbanFilterText"
+                               class="form-control"
+                               placeholder="Buscar tarea o responsable..."
+                               aria-label="Filtrar tareas"/>
+                        <span class="sb-kbd-hint d-none d-md-inline">/</span>
+                    </div>
+
+                    <!-- Menú de Grupos -->
+                    <div class="dropdown sb-group-wrap">
+                        <button type="button"
+                                id="kanbanGroupDropdownBtn"
+                                class="sb-group-btn"
+                                data-bs-toggle="dropdown"
+                                aria-expanded="false">
+                            <span class="d-inline-flex align-items-center gap-2 min-w-0">
+                                <i class="bi bi-folder2-open text-primary flex-shrink-0"></i>
+                                <span class="text-secondary fw-medium d-none d-sm-inline">Grupo:</span>
+                                <span id="kanbanGroupLabel" class="text-truncate" style="max-width: 150px;">Todos los grupos</span>
+                            </span>
+                            <i class="bi bi-chevron-down small opacity-75 flex-shrink-0" aria-hidden="true"></i>
+                        </button>
+
+                        <div class="dropdown-menu sb-menu-glass sb-ctx-menu">
+                            <div class="sb-menu-header">Grupos del tablero</div>
+
+                            <button type="button"
+                                    class="dropdown-item justify-content-between is-selected"
+                                    data-group-filter-id=""
+                                    data-group-filter-name="Todos los grupos">
+                                <span class="d-inline-flex align-items-center gap-2">
+                                    <i class="bi bi-layers"></i>
+                                    <span>Todos los grupos</span>
+                                </span>
+                                <span class="badge rounded-pill text-bg-light text-dark" data-group-count-for="">0</span>
+                            </button>
+
+                            <button th:each="g : ${gruposDetalle}"
+                                    type="button"
+                                    class="dropdown-item justify-content-between"
+                                    th:attr="data-group-filter-id=${g.id}, data-group-filter-name=${g.nombre}">
+                                <span class="d-flex flex-column min-w-0">
+                                    <span class="text-truncate fw-medium" th:text="${g.nombre}">Backend y Seguridad</span>
+                                    <span th:if="${g.descripcion != null and !#strings.isEmpty(g.descripcion)}"
+                                          class="text-truncate opacity-75"
+                                          style="font-size: 0.68rem;"
+                                          th:text="${g.descripcion}">Descripción</span>
+                                </span>
+                                <span class="badge rounded-pill text-bg-light text-dark flex-shrink-0"
+                                      th:attr="data-group-count-for=${g.id}">0</span>
+                            </button>
+
+                            <th:block th:if="${esGestorEquipoActivo and tableroActivo.estado.name() == 'ACTIVO'}">
+                                <hr class="dropdown-divider my-2"/>
+                                <button type="button"
+                                        class="dropdown-item fw-semibold"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#sbGestionTableroModal"
+                                        data-open-tab="#tabTbGrupos"
+                                        data-focus-input="#tabTbGrupos input[name='nombre']">
+                                    <i class="bi bi-plus-circle-fill text-primary"></i>
+                                    <span>Crear o gestionar grupos</span>
+                                </button>
+                            </th:block>
+                        </div>
+                    </div>
+
+                    <!-- Controles Filtros + Orden + Reset -->
+                    <div class="sb-toolbar-controls">
+                        <div class="dropdown">
+                            <button type="button"
+                                    class="btn btn-bencho-secondary btn-sm d-inline-flex align-items-center gap-2 px-3 py-2"
+                                    data-bs-toggle="dropdown"
+                                    data-bs-auto-close="outside"
+                                    aria-expanded="false">
+                                <i class="bi bi-sliders"></i>
+                                <span>Filtros</span>
+                                <span id="kanbanActiveFilterBadge" class="badge rounded-pill text-bg-primary d-none" style="font-size: 0.66rem;">0</span>
+                            </button>
+
+                            <div class="dropdown-menu dropdown-menu-end sb-menu-glass sb-filter-panel">
+                                <div class="mb-3">
+                                    <div class="sb-menu-header px-0 mb-1">Prioridad</div>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <button type="button" class="sb-filter-chip is-active" data-filter-priority="">Todas</button>
+                                        <button type="button" class="sb-filter-chip" data-filter-priority="URGENTE">
+                                            <span class="sb-dot sb-dot-urgente"></span>Urgente
+                                        </button>
+                                        <button type="button" class="sb-filter-chip" data-filter-priority="ALTA">
+                                            <span class="sb-dot sb-dot-alta"></span>Alta
+                                        </button>
+                                        <button type="button" class="sb-filter-chip" data-filter-priority="MEDIA">
+                                            <span class="sb-dot sb-dot-media"></span>Media
+                                        </button>
+                                        <button type="button" class="sb-filter-chip" data-filter-priority="BAJA">
+                                            <span class="sb-dot sb-dot-baja"></span>Baja
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex flex-column gap-2 pt-2 border-top">
+                                    <div class="form-check form-switch m-0 d-flex align-items-center justify-content-between ps-0">
+                                        <label class="form-check-label small fw-medium" for="kanbanFilterMine">Solo mis tareas</label>
+                                        <input class="form-check-input m-0" type="checkbox" role="switch" id="kanbanFilterMine"/>
+                                    </div>
+                                    <div class="form-check form-switch m-0 d-flex align-items-center justify-content-between ps-0">
+                                        <label class="form-check-label small fw-medium" for="kanbanFilterHideDone">Ocultar completadas</label>
+                                        <input class="form-check-input m-0" type="checkbox" role="switch" id="kanbanFilterHideDone"/>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="dropdown">
+                            <button type="button"
+                                    class="btn btn-bencho-secondary btn-sm d-inline-flex align-items-center gap-1 px-3 py-2"
+                                    data-bs-toggle="dropdown"
+                                    aria-expanded="false">
+                                <i class="bi bi-arrow-down-up"></i>
+                                <span id="kanbanSortLabel">Manual</span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end sb-menu-glass" style="min-width: 195px;">
+                                <li class="sb-menu-header">Ordenar columnas por</li>
+                                <li>
+                                    <button type="button" class="dropdown-item is-selected" data-sort-value="manual" data-sort-label="Manual">
+                                        <i class="bi bi-grip-vertical"></i>Orden manual
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item" data-sort-value="prioridad" data-sort-label="Prioridad">
+                                        <i class="bi bi-fire"></i>Prioridad (mayor primero)
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item" data-sort-value="fecha" data-sort-label="Fecha">
+                                        <i class="bi bi-calendar-event"></i>Fecha límite
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item" data-sort-value="nombre" data-sort-label="A → Z">
+                                        <i class="bi bi-sort-alpha-down"></i>Nombre (A → Z)
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <span id="kanbanFilterCount" class="small text-secondary fw-medium d-none d-xl-inline">0 tareas</span>
+
+                        <button type="button" id="kanbanFilterReset" class="btn btn-bencho-secondary btn-sm py-2 px-2 d-none" title="Limpiar filtros" aria-label="Limpiar filtros">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="kanbanActiveFilterTags" class="d-flex flex-wrap align-items-center gap-1 mt-2 d-none"></div>
+            </div>
+
+            <!-- Columnas Kanban con scroll interno propio y subtareas anidadas en su tarea padre -->
+            <div id="kanbanBoard"
+                 class="kanban-board"
+                 th:attr="data-tablero-activo=${tableroActivo.estado.name() == 'ACTIVO'},
+                          data-usuario-actual-id=${usuarioActual != null ? usuarioActual.id : ''}">
+
+                <div th:if="${columnas == null or #lists.isEmpty(columnas)}" class="sb-slab p-4 text-center text-secondary small">
+                    Este tablero todavía no tiene columnas configuradas.
+                </div>
+
+                <article th:each="col : ${columnas}"
+                         class="kanban-column"
+                         th:attr="data-fase-id=${col.idFase}, data-wip=${col.limiteWip != null ? col.limiteWip : ''}">
+
+                    <div class="d-flex align-items-center justify-content-between gap-2 px-1 flex-shrink-0">
+                        <div class="d-flex align-items-center gap-2 min-w-0">
+                            <h2 class="h6 fw-semibold mb-0 text-truncate"
+                                th:text="${mapaFases != null and mapaFases.containsKey(col.idFase) ? mapaFases.get(col.idFase) : 'Fase #' + col.idFase}">
+                                En Proceso
+                            </h2>
+                            <span class="sb-pill-badge sb-slab text-secondary kanban-count">0</span>
+                        </div>
+                        <span th:if="${col.limiteWip != null}"
+                              class="sb-pill-badge badge-estado-INACTIVO kanban-wip-badge"
+                              th:text="'WIP ' + ${col.limiteWip}">WIP 3</span>
+                    </div>
+
+                    <div class="kanban-column-body"
+                         th:attr="data-fase-id=${col.idFase},
+                                  data-fase-nombre=${mapaFases != null and mapaFases.containsKey(col.idFase) ? mapaFases.get(col.idFase) : ''}">
+
+                        <!-- Solo tareas raíz como tarjetas; sus subtareas viven anidadas dentro -->
+                        <div th:each="t : ${tareas}"
+                             th:if="${t.idFase == col.idFase and (t.idTareaPadre == null or idsTareasTablero == null or !idsTareasTablero.contains(t.idTareaPadre))}"
+                             class="kanban-card"
+                             th:classappend="${t.fechaCompletada != null ? 'kanban-card-completed' : ''}"
+                             th:attr="data-tarea-id=${t.id},
+                                      data-tarea-url=@{/workspace(equipoId=${equipoActivo.id}, tableroId=${tableroActivo.id}, tareaId=${t.id})},
+                                      data-fase-id=${t.idFase},
+                                      data-grupo-id=${t.idGrupoTarea},
+                                      data-grupo-nombre=${t.nombreGrupoTarea != null ? t.nombreGrupoTarea : 'Sin grupo'},
+                                      data-prioridad=${t.prioridad != null ? t.prioridad : 'MEDIA'},
+                                      data-nombre=${t.nombre},
+                                      data-responsable=${t.nombreUsuarioAsignado != null ? t.nombreUsuarioAsignado : ''},
+                                      data-asignado-id=${t.idUsuarioAsignado != null ? t.idUsuarioAsignado : ''},
+                                      data-orden=${t.orden != null ? t.orden : 1},
+                                      data-fecha-limite=${t.fechaLimite != null ? #temporals.format(t.fechaLimite, 'yyyy-MM-dd''T''HH:mm') : ''}">
+
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                <div class="d-flex align-items-center gap-1 min-w-0">
+                                    <i th:if="${tableroActivo.estado.name() == 'ACTIVO'}"
+                                       class="bi bi-grip-vertical kanban-drag-handle"
+                                       aria-hidden="true"></i>
+                                    <span th:if="${t.prioridad != null}"
+                                          class="sb-pill-badge"
+                                          th:classappend="'badge-prioridad-' + ${t.prioridad}"
+                                          th:text="${t.prioridad}">ALTA</span>
+                                </div>
+                                <span class="text-secondary text-truncate" style="font-size: 0.72rem;"
+                                      th:if="${t.nombreGrupoTarea != null}"
+                                      th:text="${t.nombreGrupoTarea}">Grupo</span>
+                            </div>
+
+                            <a th:href="@{/workspace(equipoId=${equipoActivo.id}, tableroId=${tableroActivo.id}, tareaId=${t.id})}"
+                               draggable="false"
+                               class="kanban-card-title d-block fw-semibold small text-decoration-none mb-2"
+                               th:classappend="${t.fechaCompletada != null ? 'text-decoration-line-through text-secondary' : 'text-body'}"
+                               th:text="${t.nombre}">Título de la tarea</a>
+
+                            <!-- Subtareas anidadas elegantemente dentro de la tarea padre -->
+                            <div th:if="${subtareasPorPadre != null and subtareasPorPadre.containsKey(t.id)}"
+                                 th:with="listaSubs=${subtareasPorPadre.get(t.id)}"
+                                 class="sb-card-subtasks is-expanded">
+                                <button type="button"
+                                        class="sb-subtasks-toggle"
+                                        aria-expanded="true">
+                                    <span class="d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-diagram-2 text-primary"></i>
+                                        <span th:text="${#lists.size(listaSubs) == 1 ? '1 subtarea' : #lists.size(listaSubs) + ' subtareas'}">1 subtarea</span>
+                                    </span>
+                                    <i class="bi bi-chevron-down sb-subtasks-chevron" aria-hidden="true"></i>
+                                </button>
+
+                                <div class="sb-subtasks-list">
+                                    <a th:each="sub : ${listaSubs}"
+                                       th:href="@{/workspace(equipoId=${equipoActivo.id}, tableroId=${tableroActivo.id}, tareaId=${sub.id})}"
+                                       draggable="false"
+                                       class="sb-subtask-chip-link"
+                                       th:classappend="${sub.fechaCompletada != null ? 'is-done' : ''}">
+                                        <i th:class="${sub.fechaCompletada != null ? 'bi bi-check-circle-fill text-success flex-shrink-0' : 'bi bi-circle text-secondary flex-shrink-0'}"
+                                           aria-hidden="true"></i>
+                                        <span class="sb-subtask-text text-truncate flex-grow-1" th:text="${sub.nombre}">Subtarea</span>
+                                    </a>
+                                </div>
+                            </div>
+
+                            <div class="d-flex align-items-center justify-content-between gap-2 pt-2 border-top">
+                                <span class="text-secondary d-inline-flex align-items-center gap-1" style="font-size: 0.72rem;">
+                                    <i class="bi bi-calendar3"></i>
+                                    <span th:if="${t.fechaLimite != null}" th:text="${#temporals.format(t.fechaLimite, 'dd/MM HH:mm')}">12/12 14:00</span>
+                                    <span th:if="${t.fechaLimite == null}">Sin fecha</span>
+                                </span>
+
+                                <span class="d-inline-flex align-items-center gap-1 text-secondary" style="font-size: 0.72rem;"
+                                      th:if="${t.nombreUsuarioAsignado != null}">
+                                    <span class="sb-avatar" style="width: 22px; height: 22px; font-size: 0.64rem;"
+                                          th:text="${#strings.toUpperCase(#strings.substring(t.nombreUsuarioAsignado, 0, 1))}">A</span>
+                                    <span class="text-truncate" style="max-width: 92px;" th:text="${t.nombreUsuarioAsignado}">Aitor</span>
+                                </span>
+                            </div>
+
+                            <form th:if="${tableroActivo.estado.name() == 'ACTIVO'}"
+                                  th:action="@{/tareas/{id}/mover(id=${t.id})}"
+                                  method="post"
+                                  class="mt-2 d-md-none">
+                                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                <input type="hidden" name="idTablero" th:value="${tableroActivo.id}"/>
+                                <select name="idNuevaFase" class="form-select form-select-sm js-mobile-move-select" aria-label="Mover columna">
+                                    <option th:each="f : ${fases}"
+                                            th:value="${f.id}"
+                                            th:selected="${f.id == t.idFase}"
+                                            th:text="'Mover a: ' + ${f.nombre}">Pendiente</option>
+                                </select>
+                            </form>
+                        </div>
+
+                        <div class="kanban-empty-placeholder text-center py-4 small text-secondary d-none">
+                            <i class="bi bi-inbox d-block mb-1"></i>Sin tareas
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<!-- Host para inyectar el modal de detalle de tarea al instante sin recarga -->
+<div id="sbDynamicModalHost"></div>
+
+<!-- ======================================================================
+     MODAL: CREAR NUEVO EQUIPO
+     ====================================================================== -->
+<div class="modal fade" id="sbNuevoEquipoModal" tabindex="-1" aria-labelledby="sbNuevoEquipoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content sb-modal-glass">
+            <div class="modal-header">
+                <h2 class="modal-title fs-6 fw-semibold" id="sbNuevoEquipoLabel">
+                    <i class="bi bi-people-fill text-primary me-1"></i>Crear nuevo equipo
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form th:action="@{/equipos}" th:object="${nuevoEquipoForm}" method="post" class="needs-validation" novalidate>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <input type="hidden" th:field="*{estado}"/>
+                    <input type="hidden" th:field="*{idUsuarioCreador}"/>
+
+                    <div>
+                        <label for="wsNuevoEqNombre" class="form-label small fw-semibold">Nombre del equipo *</label>
+                        <input type="text" id="wsNuevoEqNombre" th:field="*{nombre}" class="form-control form-control-sm"
+                               placeholder="Ej. Equipo 3 - Reto DAW2" maxlength="120" required/>
+                        <div class="invalid-feedback">El nombre del equipo es obligatorio.</div>
+                    </div>
+                    <div>
+                        <label for="wsNuevoEqLogo" class="form-label small fw-semibold">URL del logo <span class="fw-normal text-secondary">(opcional)</span></label>
+                        <input type="url" id="wsNuevoEqLogo" th:field="*{logoUrl}" class="form-control form-control-sm"
+                               placeholder="https://..." maxlength="500"/>
+                        <div class="invalid-feedback">Introduce una URL válida.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-bencho-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-bencho-primary btn-sm px-3" data-magnetic>Crear equipo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================================
+     MODAL: GESTIÓN DEL EQUIPO ACTIVO
+     ====================================================================== -->
+<div th:if="${equipoActivo != null}"
+     class="modal fade"
+     id="sbGestionEquipoModal"
+     tabindex="-1"
+     aria-labelledby="sbGestionEquipoLabel"
+     aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content sb-modal-glass">
+            <div class="modal-header flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <h2 class="modal-title fs-6 fw-semibold mb-0" id="sbGestionEquipoLabel" th:text="${equipoActivo.nombre}">Equipo</h2>
+                    <span class="sb-pill-badge" th:classappend="'badge-estado-' + ${equipoActivo.estado}" th:text="${equipoActivo.estado}">ACTIVO</span>
+                </div>
+
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <ul th:if="${esGestorEquipoActivo}" class="nav sb-modal-tabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabEquipoMiembros" type="button" role="tab">Miembros</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabEquipoAjustes" type="button" role="tab">Ajustes</button>
+                        </li>
+                    </ul>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+            </div>
+
+            <div class="modal-body">
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="tabEquipoMiembros" role="tabpanel">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <span class="small text-secondary"
+                                  th:text="${(miembrosEquipo != null ? #lists.size(miembrosEquipo) : 0) + ' integrantes en el equipo'}">4 integrantes</span>
+                            <button th:if="${esGestorEquipoActivo and equipoActivo.estado.name() == 'ACTIVO'}"
+                                    type="button"
+                                    class="btn btn-bencho-primary btn-sm py-1 px-3"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#sbNuevoTableroModal"
+                                    th:attr="data-set-board-team-id=${equipoActivo.id}">
+                                <i class="bi bi-plus-lg me-1"></i>Nuevo tablero
+                            </button>
+                        </div>
+
+                        <form th:if="${esGestorEquipoActivo and equipoActivo.estado.name() == 'ACTIVO'}"
+                              th:action="@{/equipos/{id}/miembros(id=${equipoActivo.id})}"
+                              method="post"
+                              class="needs-validation sb-slab-subtle p-2 mb-3"
+                              novalidate>
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <div class="row g-2 align-items-center">
+                                <div class="col-12 col-sm-6">
+                                    <select name="idUsuarioMiembro" class="form-select form-select-sm" required aria-label="Seleccionar usuario">
+                                        <option value="" disabled selected>Añadir compañero...</option>
+                                        <option th:each="u : ${usuariosDisponibles}" th:value="${u.id}" th:text="${u.nombre + ' (' + u.email + ')'}">Usuario</option>
+                                    </select>
+                                </div>
+                                <div class="col-7 col-sm-4">
+                                    <select name="rol" class="form-select form-select-sm" required aria-label="Rol">
+                                        <option th:each="r : ${rolesEquipo}" th:value="${r}" th:selected="${r.name() == 'DESARROLLADOR'}" th:text="${r}">DESARROLLADOR</option>
+                                    </select>
+                                </div>
+                                <div class="col-5 col-sm-2">
+                                    <button type="submit" class="btn btn-bencho-primary btn-sm w-100">Añadir</button>
+                                </div>
+                            </div>
+                        </form>
+
+                        <div class="d-flex flex-column gap-2">
+                            <div th:each="m : ${miembrosEquipo}"
+                                 class="sb-slab-subtle p-2 px-3 d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2">
+                                <div class="d-flex align-items-center gap-2 min-w-0">
+                                    <span class="sb-avatar" th:text="${#strings.toUpperCase(#strings.substring(m.nombreUsuario, 0, 1))}">A</span>
+                                    <div class="min-w-0">
+                                        <div class="small fw-semibold text-truncate" th:text="${m.nombreUsuario}">Miembro</div>
+                                        <div class="text-secondary text-truncate" style="font-size: 0.72rem;" th:text="${m.emailUsuario}">email@sprintbuilder.com</div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                    <span th:if="${!esGestorEquipoActivo}" class="sb-pill-badge sb-slab text-secondary" th:text="${m.rol}">DESARROLLADOR</span>
+
+                                    <form th:if="${esGestorEquipoActivo}"
+                                          th:action="@{/equipos/{idEq}/miembros/{idUE}/rol(idEq=${equipoActivo.id}, idUE=${m.id})}"
+                                          method="post" class="m-0">
+                                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                        <div class="input-group input-group-sm">
+                                            <select name="rol" class="form-select form-select-sm" style="max-width: 138px;" aria-label="Rol">
+                                                <option th:each="r : ${rolesEquipo}" th:value="${r}" th:selected="${r == m.rol}" th:text="${r}">ROL</option>
+                                            </select>
+                                            <button type="submit" class="btn btn-bencho-secondary rounded-end-3" title="Actualizar rol">
+                                                <i class="bi bi-check2"></i>
+                                            </button>
+                                        </div>
+                                    </form>
+
+                                    <form th:if="${esGestorEquipoActivo or (usuarioActual != null and m.idUsuario == usuarioActual.id)}"
+                                          th:action="@{/equipos/{idEq}/miembros/{idUser}/eliminar(idEq=${equipoActivo.id}, idUser=${m.idUsuario})}"
+                                          method="post" class="m-0" data-confirm="¿Quitar a este miembro del equipo?">
+                                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                        <button type="submit" class="btn btn-bencho-danger btn-sm py-1 px-2" aria-label="Quitar miembro">
+                                            <i class="bi bi-person-dash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div th:if="${esGestorEquipoActivo}" class="tab-pane fade" id="tabEquipoAjustes" role="tabpanel">
+                        <form th:action="@{/equipos/{id}/actualizar(id=${equipoActivo.id})}" method="post" class="needs-validation row g-3" novalidate>
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <input type="hidden" name="idUsuarioCreador" th:value="${equipoActivo.idUsuarioCreador}"/>
+
+                            <div class="col-12 col-sm-6">
+                                <label for="wsEditEqNombre" class="form-label small fw-semibold mb-1">Nombre *</label>
+                                <input type="text" id="wsEditEqNombre" name="nombre" th:value="${equipoActivo.nombre}" class="form-control form-control-sm" maxlength="120" required/>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label for="wsEditEqEstado" class="form-label small fw-semibold mb-1">Estado</label>
+                                <select id="wsEditEqEstado" name="estado" class="form-select form-select-sm">
+                                    <option th:each="est : ${estadosEquipo}" th:value="${est}" th:selected="${est == equipoActivo.estado}" th:text="${est}">ACTIVO</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label for="wsEditEqLogo" class="form-label small fw-semibold mb-1">URL del logo</label>
+                                <input type="url" id="wsEditEqLogo" name="logoUrl" th:value="${equipoActivo.logoUrl}" class="form-control form-control-sm" maxlength="500"/>
+                            </div>
+                            <div class="col-12 d-flex justify-content-end">
+                                <button type="submit" class="btn btn-bencho-primary btn-sm px-4">Guardar cambios</button>
+                            </div>
+                        </form>
+
+                        <form th:action="@{/equipos/{id}/eliminar(id=${equipoActivo.id})}"
+                              method="post"
+                              class="mt-4 pt-3 border-top d-flex align-items-center justify-content-between"
+                              data-confirm="¿Eliminar permanentemente este equipo y todos sus tableros y tareas?">
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <span class="small text-secondary">Zona peligrosa: acción irreversible.</span>
+                            <button type="submit" class="btn btn-bencho-danger btn-sm">
+                                <i class="bi bi-trash3 me-1"></i>Eliminar equipo
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================================
+     MODAL: CREAR NUEVO TABLERO (Disponible desde el Hub y desde la cabecera)
+     ====================================================================== -->
+<div th:if="${esGestorAlgunEquipo}"
+     class="modal fade"
+     id="sbNuevoTableroModal"
+     tabindex="-1"
+     aria-labelledby="sbNuevoTableroWsLabel"
+     aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content sb-modal-glass">
+            <div class="modal-header">
+                <h2 class="modal-title fs-6 fw-semibold" id="sbNuevoTableroWsLabel">
+                    <i class="bi bi-kanban text-primary me-1"></i>Nuevo tablero
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form th:action="@{/tableros}" method="post" class="needs-validation" novalidate>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <input type="hidden" id="wsTbEquipoId" name="idEquipo" th:value="${equipoActivo != null ? equipoActivo.id : ''}"/>
+
+                    <div>
+                        <label for="wsTbTitulo" class="form-label small fw-semibold">Título *</label>
+                        <input type="text" id="wsTbTitulo" name="titulo" class="form-control form-control-sm" maxlength="150" required/>
+                        <div class="invalid-feedback">El título es obligatorio.</div>
+                    </div>
+                    <div>
+                        <label for="wsTbDesc" class="form-label small fw-semibold">Descripción</label>
+                        <textarea id="wsTbDesc" name="descripcion" class="form-control form-control-sm" rows="2"></textarea>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label for="wsTbInicio" class="form-label small fw-semibold">Inicio</label>
+                            <input type="date" id="wsTbInicio" name="fechaInicio" class="form-control form-control-sm"/>
+                        </div>
+                        <div class="col-6">
+                            <label for="wsTbFin" class="form-label small fw-semibold">Fin</label>
+                            <input type="date" id="wsTbFin" name="fechaFin" class="form-control form-control-sm"/>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="wsTbModo" class="form-label small fw-semibold">Plantilla inicial</label>
+                        <select id="wsTbModo" name="modoCreacion" class="form-select form-select-sm">
+                            <option value="plantilla" selected>Plantilla Kanban (Pendiente, En Proceso, Bloqueado, Finalizado)</option>
+                            <option value="cero">Vacío desde cero</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-bencho-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-bencho-primary btn-sm px-3" data-magnetic>Crear tablero</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================================
+     MODAL: CONFIGURAR TABLERO ACTIVO
+     ====================================================================== -->
+<div th:if="${esGestorEquipoActivo and tableroActivo != null}"
+     class="modal fade"
+     id="sbGestionTableroModal"
+     tabindex="-1"
+     aria-labelledby="sbGestionTableroLabel"
+     aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content sb-modal-glass">
+            <div class="modal-header flex-wrap gap-2">
+                <h2 class="modal-title fs-6 fw-semibold" id="sbGestionTableroLabel">
+                    <i class="bi bi-sliders2 text-primary me-1"></i>Configurar tablero
+                </h2>
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <ul class="nav sb-modal-tabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabTbGeneral" type="button" role="tab">General</button>
+                        </li>
+                        <li class="nav-item" role="presentation" th:if="${tableroActivo.estado.name() == 'ACTIVO'}">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabTbColumnas" type="button" role="tab">Columnas y WIP</button>
+                        </li>
+                        <li class="nav-item" role="presentation" th:if="${tableroActivo.estado.name() == 'ACTIVO'}">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabTbGrupos" type="button" role="tab">Grupos</button>
+                        </li>
+                    </ul>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+            </div>
+
+            <div class="modal-body">
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="tabTbGeneral" role="tabpanel">
+                        <form th:if="${tableroActivo.estado.name() == 'ACTIVO'}"
+                              th:action="@{/tableros/{id}/actualizar(id=${tableroActivo.id})}"
+                              method="post" class="needs-validation row g-3" novalidate>
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <input type="hidden" name="idEquipo" th:value="${tableroActivo.idEquipo}"/>
+                            <input type="hidden" name="estado" th:value="${tableroActivo.estado}"/>
+
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold mb-1">Título *</label>
+                                <input type="text" name="titulo" th:value="${tableroActivo.titulo}" class="form-control form-control-sm" maxlength="150" required/>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold mb-1">Descripción</label>
+                                <input type="text" name="descripcion" th:value="${tableroActivo.descripcion}" class="form-control form-control-sm" placeholder="Descripción..."/>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold mb-1">Inicio</label>
+                                <input type="date" name="fechaInicio" th:value="${tableroActivo.fechaInicio}" class="form-control form-control-sm"/>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold mb-1">Fin</label>
+                                <input type="date" name="fechaFin" th:value="${tableroActivo.fechaFin}" class="form-control form-control-sm"/>
+                            </div>
+                            <div class="col-12 d-flex justify-content-end">
+                                <button type="submit" class="btn btn-bencho-primary btn-sm px-4">Guardar cambios</button>
+                            </div>
+                        </form>
+
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 pt-3 border-top">
+                            <div class="d-flex gap-2">
+                                <form th:if="${tableroActivo.estado.name() == 'ACTIVO'}"
+                                      th:action="@{/tableros/{id}/cerrar(id=${tableroActivo.id})}" method="post" class="m-0"
+                                      data-confirm="¿Cerrar el tablero en modo solo lectura?">
+                                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                    <button type="submit" class="btn btn-bencho-secondary btn-sm"><i class="bi bi-lock me-1"></i>Cerrar tablero</button>
+                                </form>
+                                <form th:if="${tableroActivo.estado.name() == 'CERRADO'}"
+                                      th:action="@{/tableros/{id}/reabrir(id=${tableroActivo.id})}" method="post" class="m-0">
+                                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                    <button type="submit" class="btn btn-bencho-primary btn-sm"><i class="bi bi-unlock me-1"></i>Reabrir tablero</button>
+                                </form>
+                            </div>
+
+                            <form th:action="@{/tableros/{id}/eliminar(id=${tableroActivo.id})}" method="post" class="m-0"
+                                  data-confirm="¿Eliminar este tablero definitivamente?">
+                                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                <button type="submit" class="btn btn-bencho-danger btn-sm"><i class="bi bi-trash3 me-1"></i>Eliminar tablero</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div th:if="${tableroActivo.estado.name() == 'ACTIVO'}" class="tab-pane fade" id="tabTbColumnas" role="tabpanel">
+                        <div class="d-flex flex-column gap-2 mb-3">
+                            <div th:each="col : ${columnas}" class="sb-slab-subtle p-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <strong class="small" th:text="${mapaFases.containsKey(col.idFase) ? mapaFases.get(col.idFase) : 'Fase #' + col.idFase}">Fase</strong>
+                                <div class="d-flex align-items-center gap-1">
+                                    <form th:action="@{/tableros/{id}/fases/{idTF}/wip(id=${tableroActivo.id}, idTF=${col.id})}" method="post" class="d-flex align-items-center gap-1 m-0">
+                                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                        <input type="number" name="limiteWip" min="1" th:value="${col.limiteWip}" class="form-control form-control-sm" style="width: 88px;" placeholder="Sin WIP" aria-label="Límite WIP"/>
+                                        <button type="submit" class="btn btn-bencho-secondary btn-sm py-1 px-2" title="Guardar WIP"><i class="bi bi-check2"></i></button>
+                                    </form>
+                                    <form th:action="@{/tableros/{id}/fases/{idF}/quitar(id=${tableroActivo.id}, idF=${col.idFase})}" method="post" class="m-0"
+                                          data-confirm="¿Quitar esta columna del tablero? Debe estar vacía.">
+                                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                        <button type="submit" class="btn btn-bencho-danger btn-sm py-1 px-2" aria-label="Quitar columna"><i class="bi bi-trash3"></i></button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+
+                        <form th:action="@{/tableros/{id}/fases(id=${tableroActivo.id})}" method="post" class="row g-2 mb-2 pt-2 border-top">
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <div class="col-12 col-sm-6">
+                                <select name="idFase" class="form-select form-select-sm" required aria-label="Fase a añadir">
+                                    <option value="" disabled selected>Añadir fase al tablero...</option>
+                                    <option th:each="f : ${todasLasFases}" th:value="${f.id}" th:text="${f.nombre}">Fase</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-sm-3">
+                                <input type="number" name="limiteWip" min="1" class="form-control form-control-sm" placeholder="WIP opcional"/>
+                            </div>
+                            <div class="col-6 col-sm-3">
+                                <button type="submit" class="btn btn-bencho-primary btn-sm w-100">Añadir</button>
+                            </div>
+                        </form>
+
+                        <form th:action="@{/fases}" method="post" class="needs-validation d-flex gap-2 mt-2" novalidate>
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <input type="text" name="nombre" class="form-control form-control-sm" placeholder="O crea una nueva fase global (ej. Revisión QA)..." maxlength="80" required/>
+                            <button type="submit" class="btn btn-bencho-secondary btn-sm flex-shrink-0">Crear fase</button>
+                        </form>
+                    </div>
+
+                    <div th:if="${tableroActivo.estado.name() == 'ACTIVO'}" class="tab-pane fade" id="tabTbGrupos" role="tabpanel">
+                        <form th:action="@{/tableros/{id}/grupos(id=${tableroActivo.id})}" method="post" class="needs-validation row g-2 mb-3" novalidate>
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <div class="col-12 col-sm-5">
+                                <input type="text" name="nombre" class="form-control form-control-sm" placeholder="Nombre del grupo *" maxlength="120" required/>
+                            </div>
+                            <div class="col-12 col-sm-5">
+                                <input type="text" name="descripcion" class="form-control form-control-sm" placeholder="Descripción opcional"/>
+                            </div>
+                            <div class="col-12 col-sm-2">
+                                <button type="submit" class="btn btn-bencho-primary btn-sm w-100">Añadir</button>
+                            </div>
+                        </form>
+
+                        <form th:if="${gruposDetalle != null and !#lists.isEmpty(gruposDetalle)}"
+                              th:action="@{/tableros/{id}/grupos/reordenar(id=${tableroActivo.id})}" method="post">
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <div id="sbGruposReorderList" class="d-flex flex-column gap-2 mb-2">
+                                <div th:each="g : ${gruposDetalle}"
+                                     class="sb-slab-subtle p-2 px-3 d-flex align-items-center justify-content-between gap-2 sb-grupo-reorder-item">
+                                    <input type="hidden" name="idsGrupo" th:value="${g.id}"/>
+                                    <div class="min-w-0">
+                                        <div class="small fw-semibold text-truncate" th:text="${g.nombre}">Grupo</div>
+                                        <div class="text-secondary text-truncate" style="font-size: 0.72rem;" th:text="${g.descripcion}">Descripción</div>
+                                    </div>
+                                    <div class="d-flex gap-1 flex-shrink-0">
+                                        <button type="button" class="btn btn-bencho-secondary btn-sm py-0 px-2 js-grupo-up" aria-label="Subir"><i class="bi bi-arrow-up"></i></button>
+                                        <button type="button" class="btn btn-bencho-secondary btn-sm py-0 px-2 js-grupo-down" aria-label="Bajar"><i class="bi bi-arrow-down"></i></button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="text-end"><button type="submit" class="btn btn-bencho-secondary btn-sm">Guardar orden</button></div>
+                        </form>
+
+                        <div th:if="${gruposDetalle != null and !#lists.isEmpty(gruposDetalle)}" class="d-flex flex-wrap gap-1 mt-3 pt-2 border-top">
+                            <form th:each="g : ${gruposDetalle}"
+                                  th:action="@{/tableros/{id}/grupos/{idG}/desvincular(id=${tableroActivo.id}, idG=${g.id})}"
+                                  method="post" class="m-0" data-confirm="¿Desvincular este grupo del tablero?">
+                                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                <button type="submit" class="btn btn-bencho-danger btn-sm py-0 px-2" style="font-size: 0.72rem;">
+                                    <i class="bi bi-x-lg me-1"></i><span th:text="${g.nombre}">Grupo</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================================
+     MODAL: CREAR NUEVA TAREA
+     ====================================================================== -->
+<div th:if="${tableroActivo != null and tableroActivo.estado.name() == 'ACTIVO'}"
+     class="modal fade" id="sbNuevaTareaModal" tabindex="-1" aria-labelledby="sbNuevaTareaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content sb-modal-glass">
+            <div class="modal-header">
+                <h2 class="modal-title fs-6 fw-semibold" id="sbNuevaTareaLabel">
+                    <i class="bi bi-plus-circle text-primary me-1"></i>Nueva tarea
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form th:action="@{/tareas}" method="post" class="needs-validation" novalidate>
+                <div class="modal-body d-flex flex-column gap-3">
+                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <input type="hidden" name="idTablero" th:value="${tableroActivo.id}"/>
+
+                    <div>
+                        <label for="nuevaTareaNombre" class="form-label small fw-semibold">Título *</label>
+                        <input type="text" id="nuevaTareaNombre" name="nombre" class="form-control form-control-sm"
+                               minlength="2" maxlength="200" data-min-chars="2" placeholder="Ej. Implementar filtros Kanban" required/>
+                        <div class="invalid-feedback">El título debe tener al menos 2 caracteres.</div>
+                    </div>
+                    <div>
+                        <label for="nuevaTareaDesc" class="form-label small fw-semibold">Descripción</label>
+                        <textarea id="nuevaTareaDesc" name="descripcion" class="form-control form-control-sm" rows="2"></textarea>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-12 col-sm-6">
+                            <label for="nuevaTareaGrupo" class="form-label small fw-semibold">Grupo *</label>
+                            <select id="nuevaTareaGrupo" name="idGrupoTarea" class="form-select form-select-sm" required>
+                                <option th:each="g : ${gruposDetalle}" th:value="${g.id}" th:text="${g.nombre}">Grupo</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label for="nuevaTareaFase" class="form-label small fw-semibold">Columna *</label>
+                            <select id="nuevaTareaFase" name="idFase" class="form-select form-select-sm" required>
+                                <option th:each="f : ${fases}" th:value="${f.id}" th:text="${f.nombre}">Pendiente</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-12 col-sm-6">
+                            <label for="nuevaTareaPrioridad" class="form-label small fw-semibold">Prioridad</label>
+                            <select id="nuevaTareaPrioridad" name="prioridad" class="form-select form-select-sm">
+                                <option th:each="p : ${prioridades}" th:value="${p}" th:selected="${p.name() == 'MEDIA'}" th:text="${p}">MEDIA</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label for="nuevaTareaAsignado" class="form-label small fw-semibold">Responsable</label>
+                            <select id="nuevaTareaAsignado" name="idUsuarioAsignado" class="form-select form-select-sm">
+                                <option value="">Sin asignar</option>
+                                <option th:each="m : ${miembrosEquipo}" th:value="${m.idUsuario}" th:text="${m.nombreUsuario}">Miembro</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="nuevaTareaFecha" class="form-label small fw-semibold">Fecha límite</label>
+                        <input type="datetime-local" id="nuevaTareaFecha" name="fechaLimite" class="form-control form-control-sm"/>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-bencho-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-bencho-primary btn-sm px-3" data-magnetic>Crear tarea</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================================
+     MODAL: DETALLE DE TAREA (Sin sub-subtareas + fase sincronizada con padre)
+     ====================================================================== -->
+<div th:if="${tareaSeleccionada != null}"
+     class="modal fade"
+     id="sbDetalleTareaModal"
+     tabindex="-1"
+     data-auto-open="true"
+     aria-labelledby="sbDetalleTareaLabel"
+     aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content sb-modal-glass">
+            <div class="modal-header">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h2 class="modal-title fs-6 fw-semibold mb-0" id="sbDetalleTareaLabel" th:text="${tareaSeleccionada.nombre}">Detalle</h2>
+                    <span th:if="${tareaSeleccionada.idTareaPadre != null}" class="sb-pill-badge badge-prioridad-BAJA">
+                        <i class="bi bi-diagram-2"></i>Subtarea
+                    </span>
+                    <span th:if="${tareaSeleccionada.prioridad != null}"
+                          class="sb-pill-badge"
+                          th:classappend="'badge-prioridad-' + ${tareaSeleccionada.prioridad}"
+                          th:text="${tareaSeleccionada.prioridad}">ALTA</span>
+                    <span th:if="${tareaSeleccionada.fechaCompletada != null}" class="sb-pill-badge badge-estado-ACTIVO">
+                        <i class="bi bi-check-circle-fill"></i>Completada
+                    </span>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar detalle"></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="row g-4">
+                    <div class="col-12 col-lg-7 d-flex flex-column gap-3">
+
+                        <!-- Enlace rápido a la tarea padre si es subtarea -->
+                        <div th:if="${tareaSeleccionada.idTareaPadre != null}"
+                             class="sb-slab-subtle p-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+                            <span class="text-secondary">
+                                <i class="bi bi-link-45deg text-primary me-1"></i>
+                                Esta subtarea hereda automáticamente la fase de su tarea padre.
+                            </span>
+                            <a th:href="@{/workspace(equipoId=${equipoActivo != null ? equipoActivo.id : null}, tableroId=${tableroActivo != null ? tableroActivo.id : null}, tareaId=${tareaSeleccionada.idTareaPadre})}"
+                               class="btn btn-bencho-secondary btn-sm py-0 px-2 js-open-task-modal">
+                                <i class="bi bi-arrow-up-left me-1"></i>Ver tarea padre
+                            </a>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2">
+                            <form th:if="${tareaSeleccionada.fechaCompletada == null}"
+                                  th:action="@{/tareas/{id}/completar(id=${tareaSeleccionada.id})}" method="post" class="m-0">
+                                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                <input type="hidden" th:if="${tableroActivo != null}" name="idTablero" th:value="${tableroActivo.id}"/>
+                                <button type="submit" class="btn btn-bencho-primary btn-sm"><i class="bi bi-check2-circle me-1"></i>Completar</button>
+                            </form>
+                            <form th:if="${tareaSeleccionada.fechaCompletada != null}"
+                                  th:action="@{/tareas/{id}/reabrir(id=${tareaSeleccionada.id})}" method="post" class="m-0">
+                                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                <input type="hidden" th:if="${tableroActivo != null}" name="idTablero" th:value="${tableroActivo.id}"/>
+                                <button type="submit" class="btn btn-bencho-primary btn-sm"><i class="bi bi-arrow-counterclockwise me-1"></i>Reabrir</button>
+                            </form>
+                            <form th:if="${tableroActivo != null}"
+                                  th:action="@{/tareas/{id}/eliminar(id=${tareaSeleccionada.id})}" method="post"
+                                  class="m-0 ms-auto" data-confirm="¿Eliminar esta tarea y sus comentarios/subtareas asociadas?">
+                                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                <input type="hidden" name="idTablero" th:value="${tableroActivo.id}"/>
+                                <button type="submit" class="btn btn-bencho-danger btn-sm"><i class="bi bi-trash3 me-1"></i>Eliminar</button>
+                            </form>
+                        </div>
+
+                        <form th:action="@{/tareas/{id}/actualizar(id=${tareaSeleccionada.id})}" method="post"
+                              class="sb-slab-subtle p-3 needs-validation d-flex flex-column gap-2" novalidate>
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <input type="hidden" th:if="${tableroActivo != null}" name="idTablero" th:value="${tableroActivo.id}"/>
+                            <input type="hidden" th:if="${tareaSeleccionada.idTareaPadre != null}" name="idTareaPadre" th:value="${tareaSeleccionada.idTareaPadre}"/>
+
+                            <div>
+                                <label for="editTareaNombre" class="form-label small fw-semibold mb-1">Nombre *</label>
+                                <input type="text" id="editTareaNombre" name="nombre" class="form-control form-control-sm"
+                                       th:value="${tareaSeleccionada.nombre}" minlength="2" maxlength="200" data-min-chars="2" required/>
+                            </div>
+                            <div>
+                                <label for="editTareaDesc" class="form-label small fw-semibold mb-1">Descripción</label>
+                                <textarea id="editTareaDesc" name="descripcion" class="form-control form-control-sm" rows="3"
+                                          th:text="${tareaSeleccionada.descripcion}"></textarea>
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-6 col-md-4">
+                                    <label for="editTareaFase" class="form-label small fw-semibold mb-1">Fase</label>
+                                    <!-- Si es tarea principal puede cambiar fase; si es subtarea hereda la del padre -->
+                                    <select th:if="${tareaSeleccionada.idTareaPadre == null}"
+                                            id="editTareaFase" name="idFase" class="form-select form-select-sm" required>
+                                        <option th:each="f : ${fasesTareaSeleccionada}" th:value="${f.id}" th:selected="${f.id == tareaSeleccionada.idFase}" th:text="${f.nombre}">Fase</option>
+                                    </select>
+                                    <th:block th:if="${tareaSeleccionada.idTareaPadre != null}">
+                                        <input type="hidden" name="idFase" th:value="${tareaSeleccionada.idFase}"/>
+                                        <input type="text" id="editTareaFase" class="form-control form-control-sm"
+                                               th:value="${tareaSeleccionada.nombreFase}" disabled readonly/>
+                                    </th:block>
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <label for="editTareaPrio" class="form-label small fw-semibold mb-1">Prioridad</label>
+                                    <select id="editTareaPrio" name="prioridad" class="form-select form-select-sm">
+                                        <option th:each="p : ${prioridades}" th:value="${p}" th:selected="${p == tareaSeleccionada.prioridad}" th:text="${p}">MEDIA</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <label for="editTareaAsignado" class="form-label small fw-semibold mb-1">Asignado</label>
+                                    <select id="editTareaAsignado" name="idUsuarioAsignado" class="form-select form-select-sm">
+                                        <option value="">Sin asignar</option>
+                                        <option th:each="m : ${miembrosEquipo}" th:value="${m.idUsuario}"
+                                                th:selected="${tareaSeleccionada.idUsuarioAsignado != null and m.idUsuario == tareaSeleccionada.idUsuarioAsignado}"
+                                                th:text="${m.nombreUsuario}">Miembro</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-12 col-sm-7">
+                                    <label for="editTareaFecha" class="form-label small fw-semibold mb-1">Fecha límite</label>
+                                    <input type="datetime-local" id="editTareaFecha" name="fechaLimite" class="form-control form-control-sm"
+                                           th:value="${tareaSeleccionada.fechaLimite != null ? #temporals.format(tareaSeleccionada.fechaLimite, 'yyyy-MM-dd''T''HH:mm') : ''}"/>
+                                </div>
+                                <div class="col-12 col-sm-5 text-sm-end">
+                                    <button type="submit" class="btn btn-bencho-primary btn-sm w-100 w-sm-auto px-3">Guardar</button>
+                                </div>
+                            </div>
+                        </form>
+
+                        <!-- Subtareas: solo visibles y creables si esta tarea NO tiene padre -->
+                        <div th:if="${tareaSeleccionada.idTareaPadre == null}" class="sb-slab-subtle p-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <h3 class="fs-6 fw-semibold mb-0"><i class="bi bi-diagram-2 me-1 text-primary"></i>Subtareas</h3>
+                                <span class="sb-pill-badge sb-slab text-secondary" th:text="${subtareasSeleccionada != null ? #lists.size(subtareasSeleccionada) : 0}">0</span>
+                            </div>
+
+                            <div th:if="${subtareasSeleccionada != null and !#lists.isEmpty(subtareasSeleccionada)}" class="d-flex flex-column gap-1 mb-2">
+                                <a th:each="sub : ${subtareasSeleccionada}"
+                                   th:href="@{/workspace(equipoId=${equipoActivo != null ? equipoActivo.id : null}, tableroId=${tableroActivo != null ? tableroActivo.id : null}, tareaId=${sub.id})}"
+                                   class="sb-slab p-2 px-3 d-flex align-items-center justify-content-between text-decoration-none small js-open-task-modal">
+                                    <span class="text-body fw-medium text-truncate"
+                                          th:classappend="${sub.fechaCompletada != null ? 'text-decoration-line-through text-secondary' : ''}"
+                                          th:text="${sub.nombre}">Subtarea</span>
+                                    <span class="sb-pill-badge sb-slab-subtle text-secondary ms-2" th:text="${sub.nombreFase}">Pendiente</span>
+                                </a>
+                            </div>
+
+                            <form th:if="${tableroActivo != null and tableroActivo.estado.name() == 'ACTIVO'}"
+                                  th:action="@{/tareas}" method="post" class="needs-validation d-flex gap-2 mt-2" novalidate>
+                                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                <input type="hidden" name="idTablero" th:value="${tableroActivo.id}"/>
+                                <input type="hidden" name="idGrupoTarea" th:value="${tareaSeleccionada.idGrupoTarea}"/>
+                                <input type="hidden" name="idFase" th:value="${tareaSeleccionada.idFase}"/>
+                                <input type="hidden" name="idTareaPadre" th:value="${tareaSeleccionada.id}"/>
+                                <input type="hidden" name="prioridad" value="MEDIA"/>
+                                <input type="text" name="nombre" class="form-control form-control-sm" placeholder="Nueva subtarea (hereda esta fase)..." minlength="2" maxlength="200" data-min-chars="2" required/>
+                                <button type="submit" class="btn btn-bencho-secondary btn-sm flex-shrink-0">Añadir</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-lg-5 d-flex flex-column">
+                        <div class="sb-slab-subtle p-3 d-flex flex-column gap-2 flex-grow-1">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <h3 class="fs-6 fw-semibold mb-0"><i class="bi bi-chat-left-text text-primary me-1"></i>Comentarios</h3>
+                                <span class="sb-pill-badge sb-slab text-secondary"
+                                      th:text="${comentariosSeleccionada != null ? #lists.size(comentariosSeleccionada) : 0}">0</span>
+                            </div>
+
+                            <div class="d-flex flex-column gap-2 flex-grow-1" style="max-height: 360px; overflow-y: auto;">
+                                <div th:if="${comentariosSeleccionada == null or #lists.isEmpty(comentariosSeleccionada)}" class="small text-secondary text-center my-auto py-4">
+                                    <i class="bi bi-chat-square-dots fs-3 d-block mb-1 opacity-50"></i>
+                                    Sin comentarios. Usa <code>@Nombre</code> para mencionar.
+                                </div>
+
+                                <div th:each="c : ${comentariosSeleccionada}" class="sb-slab p-2 px-3">
+                                    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                        <strong th:text="${c.nombreUsuarioAutor}">Autor</strong>
+                                        <span class="text-secondary" style="font-size: 0.7rem;" th:text="${#temporals.format(c.fechaPublicacion, 'dd/MM HH:mm')}">12:00</span>
+                                        <em th:if="${c.fechaEdicion != null}" class="ms-1">(editado)</em>
+                                    </div>
+                                    <p class="small mb-1 text-break" style="white-space: pre-wrap;" th:text="${c.texto}">Comentario</p>
+
+                                    <div th:if="${usuarioActual != null and c.idUsuarioAutor == usuarioActual.id}" class="d-flex justify-content-end gap-1">
+                                        <button type="button" class="btn btn-link btn-sm p-0 text-secondary text-decoration-none" style="font-size: 0.72rem;"
+                                                data-bs-toggle="collapse" th:attr="data-bs-target='#editCom' + ${c.id}">Editar</button>
+                                        <form th:action="@{/tareas/{idTarea}/comentarios/{idCom}/eliminar(idTarea=${tareaSeleccionada.id}, idCom=${c.id})}"
+                                              method="post" class="d-inline m-0" data-confirm="¿Eliminar este comentario?">
+                                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                            <input type="hidden" th:if="${tableroActivo != null}" name="idTablero" th:value="${tableroActivo.id}"/>
+                                            <button type="submit" class="btn btn-link btn-sm p-0 text-danger text-decoration-none ms-2" style="font-size: 0.72rem;">Eliminar</button>
+                                        </form>
+                                    </div>
+
+                                    <div th:if="${usuarioActual != null and c.idUsuarioAutor == usuarioActual.id}" class="collapse mt-2" th:id="'editCom' + ${c.id}">
+                                        <form th:action="@{/tareas/{idTarea}/comentarios/{idCom}/editar(idTarea=${tareaSeleccionada.id}, idCom=${c.id})}"
+                                              method="post" class="needs-validation d-flex gap-1" novalidate>
+                                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                            <input type="hidden" th:if="${tableroActivo != null}" name="idTablero" th:value="${tableroActivo.id}"/>
+                                            <input type="text" name="texto" class="form-control form-control-sm" th:value="${c.texto}" required/>
+                                            <button type="submit" class="btn btn-bencho-primary btn-sm py-0">OK</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <form th:action="@{/tareas/{id}/comentarios(id=${tareaSeleccionada.id})}" method="post" class="needs-validation d-flex gap-2 mt-2 pt-2 border-top" novalidate>
+                                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                <input type="hidden" th:if="${tableroActivo != null}" name="idTablero" th:value="${tableroActivo.id}"/>
+                                <input type="text" name="texto" class="form-control form-control-sm" placeholder="Escribe un comentario o @mención..." required/>
+                                <button type="submit" class="btn btn-bencho-primary btn-sm px-3">Enviar</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================================
+     OFFCANVAS: CHAT ULTRA-FLUIDO CON PICKERS VISUALES @PERSONAS Y #TAREAS
+     ====================================================================== -->
+<div th:if="${equipoActivo != null}"
+     class="offcanvas offcanvas-end sb-modal-glass sb-chat-drawer border-start"
+     tabindex="-1"
+     id="sbChatOffcanvas"
+     aria-labelledby="sbChatLabel">
+    <div class="offcanvas-header border-bottom flex-column align-items-stretch gap-2 pb-3">
+        <div class="d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+                <span class="sb-brand-mark" style="width: 32px; height: 32px; border-radius: 10px; font-size: 0.85rem;">
+                    <i class="bi bi-chat-dots-fill"></i>
+                </span>
+                <div class="min-w-0">
+                    <h2 class="offcanvas-title fs-6 fw-semibold mb-0 text-truncate" id="sbChatLabel" th:text="${equipoActivo.nombre}">Chat</h2>
+                    <span class="small text-secondary"
+                          th:text="${(miembrosEquipo != null ? #lists.size(miembrosEquipo) : 0) + ' miembros en el canal'}">4 miembros</span>
+                </div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+        </div>
+
+        <div class="sb-search-shell">
+            <i class="bi bi-search sb-search-ico" aria-hidden="true"></i>
+            <input type="search" id="sbChatSearch" class="form-control form-control-sm" placeholder="Buscar en el chat..." aria-label="Buscar mensajes"/>
+        </div>
+    </div>
+
+    <div class="offcanvas-body d-flex flex-column gap-2 pt-3">
+        <div id="sbChatStream" class="sb-chat-stream d-flex flex-column gap-2">
+            <div th:if="${mensajesChat == null or #lists.isEmpty(mensajesChat)}" class="text-center py-5 text-secondary small">
+                <i class="bi bi-chat-heart fs-1 d-block mb-2 opacity-50"></i>
+                <p class="mb-0">Inicia la conversación con tu equipo.</p>
+            </div>
+
+            <div th:each="m : ${mensajesChat}"
+                 class="sb-chat-row"
+                 th:classappend="${usuarioActual != null and m.idUsuarioAutor == usuarioActual.id ? 'sb-chat-row-own' : 'sb-chat-row-other'}">
+
+                <span th:if="${usuarioActual == null or m.idUsuarioAutor != usuarioActual.id}"
+                      class="sb-avatar"
+                      style="width: 28px; height: 28px; font-size: 0.68rem;"
+                      th:text="${#strings.toUpperCase(#strings.substring(m.nombreUsuarioAutor, 0, 1))}">A</span>
+
+                <div class="sb-chat-bubble"
+                     th:classappend="${usuarioActual != null and m.idUsuarioAutor == usuarioActual.id ? 'sb-chat-own' : 'sb-chat-other'}">
+                    <div class="d-flex align-items-center justify-content-between gap-3 mb-1" style="font-size: 0.7rem; opacity: 0.82;">
+                        <strong th:text="${m.nombreUsuarioAutor}">Autor</strong>
+                        <span>
+                            <span th:text="${#temporals.format(m.fechaPublicacion, 'dd/MM HH:mm')}">12:00</span>
+                            <em th:if="${m.fechaEdicion != null}" class="ms-1">(editado)</em>
+                        </span>
+                    </div>
+
+                    <p class="mb-0 js-chat-text" style="white-space: pre-wrap;" th:text="${m.texto}">Mensaje</p>
+
+                    <div th:if="${m.idTareaEtiquetada != null}">
+                        <a th:href="@{/workspace(equipoId=${equipoActivo.id}, tableroId=${tableroActivo != null ? tableroActivo.id : null}, tareaId=${m.idTareaEtiquetada})}"
+                           class="sb-chat-task-card">
+                            <i class="bi bi-kanban-fill"></i>
+                            <span class="text-truncate" style="max-width: 210px;"
+                                  th:text="${m.nombreTareaEtiquetada != null ? m.nombreTareaEtiquetada : 'Tarea #' + m.idTareaEtiquetada}">Tarea</span>
+                        </a>
+                    </div>
+
+                    <div th:if="${usuarioActual != null and m.idUsuarioAutor == usuarioActual.id}"
+                         class="d-flex justify-content-end gap-2 mt-1" style="font-size: 0.7rem;">
+                        <button type="button" class="btn btn-link btn-sm p-0 text-white text-decoration-none opacity-75"
+                                data-bs-toggle="collapse" th:attr="data-bs-target='#editChat' + ${m.id}">Editar</button>
+                        <form th:action="@{/equipos/{idEq}/chat/{idMsg}/eliminar(idEq=${equipoActivo.id}, idMsg=${m.id})}"
+                              method="post"
+                              class="m-0 d-inline js-chat-ajax-form"
+                              data-confirm="¿Eliminar este mensaje del chat?">
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <input type="hidden" th:if="${tableroActivo != null}" name="idTablero" th:value="${tableroActivo.id}"/>
+                            <button type="submit" class="btn btn-link btn-sm p-0 text-white text-decoration-none opacity-75">Eliminar</button>
+                        </form>
+                    </div>
+
+                    <div th:if="${usuarioActual != null and m.idUsuarioAutor == usuarioActual.id}" class="collapse mt-2" th:id="'editChat' + ${m.id}">
+                        <form th:action="@{/equipos/{idEq}/chat/{idMsg}/editar(idEq=${equipoActivo.id}, idMsg=${m.id})}"
+                              method="post"
+                              class="needs-validation js-chat-ajax-form d-flex gap-1"
+                              novalidate>
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                            <input type="hidden" th:if="${tableroActivo != null}" name="idTablero" th:value="${tableroActivo.id}"/>
+                            <input type="text" name="texto" class="form-control form-control-sm" th:value="${m.texto}" required/>
+                            <button type="submit" class="btn btn-bencho-secondary btn-sm py-0">OK</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div th:if="${equipoActivo.estado.name() == 'ACTIVO'}" class="sb-chat-composer-wrap">
+            <div id="sbChatMentionPicker" class="sb-chat-picker" role="listbox" aria-label="Mencionar compañero">
+                <div class="sb-menu-header">Mencionar persona (@)</div>
+                <div th:if="${miembrosEquipo == null or #lists.isEmpty(miembrosEquipo)}" class="px-2 py-2 small text-secondary">
+                    Sin miembros disponibles.
+                </div>
+                <button th:each="m : ${miembrosEquipo}"
+                        th:if="${usuarioActual == null or m.idUsuario != usuarioActual.id}"
+                        type="button"
+                        class="sb-chat-picker-item"
+                        role="option"
+                        th:attr="data-mention-handle=${#strings.substringBefore(m.nombreUsuario + ' ', ' ')},
+                                 data-search=${m.nombreUsuario + ' ' + m.rol}">
+                    <div class="d-flex align-items-center gap-2 min-w-0">
+                        <span class="sb-avatar" style="width: 26px; height: 26px; font-size: 0.7rem;"
+                              th:text="${#strings.toUpperCase(#strings.substring(m.nombreUsuario, 0, 1))}">A</span>
+                        <div class="min-w-0">
+                            <div class="small fw-semibold text-truncate" th:text="${m.nombreUsuario}">Aitor Equipo</div>
+                            <div class="text-secondary" style="font-size: 0.68rem;"
+                                 th:text="'@' + ${#strings.substringBefore(m.nombreUsuario + ' ', ' ')}">@Aitor</div>
+                        </div>
+                    </div>
+                    <span class="sb-pill-badge sb-slab-subtle text-secondary" style="font-size: 0.65rem;" th:text="${m.rol}">ROL</span>
+                </button>
+            </div>
+
+            <div id="sbChatTaskPicker" class="sb-chat-picker" role="listbox" aria-label="Etiquetar tarea">
+                <div class="sb-menu-header">Adjuntar tarea del tablero (#)</div>
+                <div th:if="${tareas == null or #lists.isEmpty(tareas)}" class="px-2 py-2 small text-secondary">
+                    No hay tareas en este tablero.
+                </div>
+                <button th:each="t : ${tareas}"
+                        type="button"
+                        class="sb-chat-picker-item"
+                        role="option"
+                        th:attr="data-task-id=${t.id},
+                                 data-task-name=${t.nombre},
+                                 data-task-prio=${t.prioridad != null ? t.prioridad : 'MEDIA'},
+                                 data-search=${t.nombre + ' ' + (t.nombreFase != null ? t.nombreFase : '')}">
+                    <div class="min-w-0">
+                        <div class="small fw-semibold text-truncate" th:text="${t.nombre}">Nombre tarea</div>
+                        <div class="text-secondary" style="font-size: 0.68rem;"
+                             th:text="${(t.nombreFase != null ? t.nombreFase : '') + (t.nombreUsuarioAsignado != null ? ' · ' + t.nombreUsuarioAsignado : '')}">
+                            En Proceso · Iker
+                        </div>
+                    </div>
+                    <span th:if="${t.prioridad != null}"
+                          class="sb-pill-badge flex-shrink-0"
+                          th:classappend="'badge-prioridad-' + ${t.prioridad}"
+                          th:text="${t.prioridad}">ALTA</span>
+                </button>
+            </div>
+
+            <div id="sbChatAttachedTask" class="sb-chat-attached-task d-none">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <i class="bi bi-kanban-fill text-primary flex-shrink-0"></i>
+                    <span id="sbChatAttachedTaskPrio" class="sb-pill-badge badge-prioridad-MEDIA">MEDIA</span>
+                    <span id="sbChatAttachedTaskName" class="fw-semibold text-truncate">Tarea seleccionada</span>
+                </div>
+                <button type="button" id="btnRemoveAttachedTask" class="btn-close btn-sm" style="font-size: 0.65rem;" aria-label="Quitar tarea adjunta"></button>
+            </div>
+
+            <div class="sb-chat-composer">
+                <form id="sbChatSendForm"
+                      th:action="@{/equipos/{idEq}/chat(idEq=${equipoActivo.id})}"
+                      method="post"
+                      class="needs-validation js-chat-ajax-form d-flex align-items-center gap-2"
+                      novalidate>
+                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <input type="hidden" th:if="${tableroActivo != null}" name="idTablero" th:value="${tableroActivo.id}"/>
+                    <input type="hidden" id="sbChatTaskInput" name="idTareaEtiquetada" value=""/>
+
+                    <button type="button" id="btnChatMentionPicker" class="sb-chat-tool-btn" title="Mencionar persona (@)" aria-label="Mencionar persona">@</button>
+                    <button type="button" id="btnChatTaskPicker" class="sb-chat-tool-btn" title="Adjuntar tarea (#)" aria-label="Adjuntar tarea">#</button>
+
+                    <input type="text"
+                           id="sbChatInput"
+                           name="texto"
+                           class="form-control form-control-sm border-0 bg-transparent shadow-none px-1"
+                           placeholder="Mensaje, @persona o #tarea..."
+                           autocomplete="off"
+                           required/>
+
+                    <button type="submit" class="btn btn-bencho-primary btn-sm px-3 flex-shrink-0" aria-label="Enviar mensaje" data-magnetic>
+                        <i class="bi bi-send-fill"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Isla flotante inferior responsive + Modales compartidos -->
+<div th:replace="~{fragments/layout :: dock('Workspace', ${equipoActivo != null}, true)}"></div>
+<div th:replace="~{fragments/layout :: offcanvasNotificaciones('/workspace')}"></div>
+<div th:replace="~{fragments/layout :: modalPerfil}"></div>
+<div th:replace="~{fragments/layout :: modalConfirmacion}"></div>
+
+<th:block th:if="${tableroActivo != null}">
+    <div th:replace="~{fragments/layout :: modalEstadisticas(${tableroActivo.titulo})}"></div>
+</th:block>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
