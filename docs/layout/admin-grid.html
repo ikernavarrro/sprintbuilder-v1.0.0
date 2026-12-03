@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Esqueleto Usuarios - Equipo 02</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<div class="container py-3">
+
+  <!-- 1. CABECERA ADMIN + CONTADORES + CTA -->
+  <div class="bg-white border rounded-3 p-3 shadow-sm mb-3">
+    <div class="row g-3 align-items-center">
+      <!-- Título y subtítulo -->
+      <div class="col-12 col-lg-5">
+        <div class="row g-2">
+          <div class="col-12">
+            <div class="bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded p-2 fw-bold">
+              Gestión de Usuarios
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="bg-light border rounded p-2 small text-secondary">
+              Alta, filtrado y control de cuentas del sistema.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Contadores + Botón Nuevo Usuario -->
+      <div class="col-12 col-lg-7">
+        <div class="row g-2 align-items-center">
+          <div class="col-6 col-sm-3 col-xl-2">
+            <div class="bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle rounded p-2 text-center small fw-semibold">
+              Total
+            </div>
+          </div>
+          <div class="col-6 col-sm-3 col-xl-2">
+            <div class="bg-success-subtle text-success border border-success-subtle rounded p-2 text-center small fw-semibold">
+              Activos
+            </div>
+          </div>
+          <div class="col-6 col-sm-3 col-xl-2">
+            <div class="bg-danger-subtle text-danger border border-danger-subtle rounded p-2 text-center small fw-semibold">
+              Inactivos
+            </div>
+          </div>
+          <div class="col-6 col-sm-3 col-xl-2">
+            <div class="bg-info-subtle text-info-emphasis border border-info-subtle rounded p-2 text-center small fw-semibold">
+              OAuth2
+            </div>
+          </div>
+          <div class="col-12 col-xl-4">
+            <div class="bg-primary text-white rounded p-2 text-center fw-bold">
+              Nuevo usuario
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. BARRA DE FILTROS -->
+  <div class="bg-white border rounded-3 p-3 shadow-sm mb-3">
+    <div class="row g-2 align-items-center">
+      <!-- Buscador -->
+      <div class="col-12 col-md-5 col-lg-4">
+        <div class="bg-light border rounded p-2 text-secondary">
+          Buscar por nombre o email...
+        </div>
+      </div>
+
+      <!-- Filtro Estado -->
+      <div class="col-6 col-md-3 col-lg-2">
+        <div class="bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle rounded p-2 text-center fw-semibold">
+          Estado
+        </div>
+      </div>
+
+      <!-- Filtro Rol -->
+      <div class="col-6 col-md-2 col-lg-2">
+        <div class="bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle rounded p-2 text-center fw-semibold">
+          Rol
+        </div>
+      </div>
+
+      <!-- Botones Aplicar / Limpiar -->
+      <div class="col-12 col-md-2 col-lg-4">
+        <div class="row g-2">
+          <div class="col-6">
+            <div class="bg-primary text-white rounded p-2 text-center fw-semibold">
+              Aplicar
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle rounded p-2 text-center fw-semibold">
+              Limpiar
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. LISTADO / TABLA DE USUARIOS -->
+  <div class="bg-white border rounded-3 p-3 shadow-sm mb-4">
+
+    <!-- Cabecera de columnas -->
+    <div class="row g-2 pb-2 mb-2 border-bottom fw-bold small text-secondary text-uppercase">
+      <div class="col-12 col-md-4">Usuario</div>
+      <div class="col-4 col-md-2">Rol</div>
+      <div class="col-4 col-md-1">Prov.</div>
+      <div class="col-4 col-md-1">Estado</div>
+      <div class="d-none d-md-block col-md-2">Último acceso</div>
+      <div class="col-12 col-md-2 text-md-end">Acción</div>
+    </div>
+
+    <!-- Fila 1: Usuario Admin (Tu cuenta) -->
+    <div class="row g-2 align-items-center py-2 border-bottom">
+      <div class="col-12 col-md-4">
+        <div class="row g-2 align-items-center">
+          <div class="col-3 col-sm-2">
+            <div class="bg-primary text-white rounded-circle p-2 text-center fw-bold">U</div>
+          </div>
+          <div class="col-9 col-sm-10">
+            <div class="bg-light border rounded p-2 small fw-semibold">
+              Nombre + Email
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-4 col-md-2">
+        <div class="bg-danger-subtle text-danger border border-danger-subtle rounded p-1 text-center small fw-semibold">
+          ADMIN
+        </div>
+      </div>
+      <div class="col-4 col-md-1">
+        <div class="bg-secondary-subtle text-secondary-emphasis rounded p-1 text-center small">
+          LOCAL
+        </div>
+      </div>
+      <div class="col-4 col-md-1">
+        <div class="bg-success-subtle text-success border border-success-subtle rounded p-1 text-center small fw-semibold">
+          ACTIVO
+        </div>
+      </div>
+      <div class="d-none d-md-block col-md-2">
+        <div class="bg-light border rounded p-1 text-center small text-secondary">
+          Fecha acceso
+        </div>
+      </div>
+      <div class="col-12 col-md-2">
+        <div class="bg-secondary-subtle text-secondary-emphasis rounded p-1 text-center small fw-semibold">
+          Tu cuenta
+        </div>
+      </div>
+    </div>
+
+    <!-- Fila 2: Usuario Activo -->
+    <div class="row g-2 align-items-center py-2 border-bottom">
+      <div class="col-12 col-md-4">
+        <div class="row g-2 align-items-center">
+          <div class="col-3 col-sm-2">
+            <div class="bg-info text-white rounded-circle p-2 text-center fw-bold">U</div>
+          </div>
+          <div class="col-9 col-sm-10">
+            <div class="bg-light border rounded p-2 small fw-semibold">
+              Nombre + Email
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-4 col-md-2">
+        <div class="bg-info-subtle text-info-emphasis border border-info-subtle rounded p-1 text-center small fw-semibold">
+          USUARIO
+        </div>
+      </div>
+      <div class="col-4 col-md-1">
+        <div class="bg-primary-subtle text-primary-emphasis rounded p-1 text-center small">
+          GOOGLE
+        </div>
+      </div>
+      <div class="col-4 col-md-1">
+        <div class="bg-success-subtle text-success border border-success-subtle rounded p-1 text-center small fw-semibold">
+          ACTIVO
+        </div>
+      </div>
+      <div class="d-none d-md-block col-md-2">
+        <div class="bg-light border rounded p-1 text-center small text-secondary">
+          Fecha acceso
+        </div>
+      </div>
+      <div class="col-12 col-md-2">
+        <div class="bg-danger text-white rounded p-1 text-center small fw-semibold">
+          Desactivar
+        </div>
+      </div>
+    </div>
+
+    <!-- Fila 3: Usuario Inactivo -->
+    <div class="row g-2 align-items-center py-2 opacity-75">
+      <div class="col-12 col-md-4">
+        <div class="row g-2 align-items-center">
+          <div class="col-3 col-sm-2">
+            <div class="bg-secondary text-white rounded-circle p-2 text-center fw-bold">U</div>
+          </div>
+          <div class="col-9 col-sm-10">
+            <div class="bg-light border rounded p-2 small fw-semibold">
+              Nombre + Email
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-4 col-md-2">
+        <div class="bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded p-1 text-center small fw-semibold">
+          MODERADOR
+        </div>
+      </div>
+      <div class="col-4 col-md-1">
+        <div class="bg-secondary-subtle text-secondary-emphasis rounded p-1 text-center small">
+          LOCAL
+        </div>
+      </div>
+      <div class="col-4 col-md-1">
+        <div class="bg-secondary-subtle text-secondary border border-secondary-subtle rounded p-1 text-center small fw-semibold">
+          INACTIVO
+        </div>
+      </div>
+      <div class="d-none d-md-block col-md-2">
+        <div class="bg-light border rounded p-1 text-center small text-secondary">
+          Sin registro
+        </div>
+      </div>
+      <div class="col-12 col-md-2">
+        <div class="bg-primary text-white rounded p-1 text-center small fw-semibold">
+          Reactivar
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 4. DOCK INFERIOR -->
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+      <div class="bg-dark text-white rounded-pill p-3 text-center fw-semibold shadow">
+        Dock inferior
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>
